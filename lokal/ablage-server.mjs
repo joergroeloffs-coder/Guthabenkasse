@@ -30,7 +30,10 @@ function konfigLaden() {
   const std = {
     port_https: 8443, port_http: 8080, https: true,
     datenordner: 'daten', dateiname: 'guthabenkasse-ablage.json',
-    wort_verkauf: '', wort_kasse: '', wort_admin: '', wort_anzeige: '', wort_order: '', wort_kueche: '',
+    wort_kasse: '', wort_admin: '',
+    // Diese Aufgaben brauchen kein Wort (das WLAN ist der Schutz). Entfernen und das passende wort_… eintragen, um doch eines zu verlangen.
+    offene_rollen: ['verkauf', 'anzeige', 'order', 'kueche'],
+    wort_verkauf: '', wort_anzeige: '', wort_order: '', wort_kueche: '',
     bericht_an: '', smtp: { host: '', port: 587, benutzer: '', passwort: '', von: '' },
     konstanten: {}   // zum Beispiel { "OFFLINE_LIMIT": 2000, "MAX_GERAETE": 4, "GEBUEHR_PROZENT": 0 }
   };
@@ -38,7 +41,9 @@ function konfigLaden() {
   if (existsSync(CONFIG_PFAD)) c = JSON.parse(readFileSync(CONFIG_PFAD, 'utf8'));
   else neu = true;
   const k = Object.assign({}, std, c, { smtp: Object.assign({}, std.smtp, c.smtp || {}) });
-  for (const w of ['wort_verkauf', 'wort_kasse', 'wort_admin', 'wort_anzeige', 'wort_order', 'wort_kueche']) if (!k[w]) { k[w] = zufallswort(); neu = true; }
+  for (const w of ['wort_kasse', 'wort_admin']) if (!k[w]) { k[w] = zufallswort(); neu = true; }
+  const WORT_ZU_ROLLE = { verkauf: 'wort_verkauf', anzeige: 'wort_anzeige', order: 'wort_order', kueche: 'wort_kueche' };
+  for (const r of Object.keys(WORT_ZU_ROLLE)) if (!k.offene_rollen.includes(r) && !k[WORT_ZU_ROLLE[r]]) { k[WORT_ZU_ROLLE[r]] = zufallswort(); neu = true; }
   if (neu) writeFileSync(CONFIG_PFAD, JSON.stringify(k, null, 2) + '\n');
   return { k, neu };
 }
@@ -58,8 +63,8 @@ const setze = (n, w) => {
   if (!re.test(code)) throw new Error('ablage.gs: ' + n + ' nicht gefunden');
   code = code.replace(re, () => 'var ' + n + ' = ' + JSON.stringify(w) + ';');
 };
-setze('WORT_VERKAUF', KONF.wort_verkauf); setze('WORT_KASSE', KONF.wort_kasse); setze('WORT_ADMIN', KONF.wort_admin);
-setze('WORT_ANZEIGE', KONF.wort_anzeige); setze('WORT_ORDER', KONF.wort_order); setze('WORT_KUECHE', KONF.wort_kueche); setze('ZUGANGSWORT', ''); setze('DATEINAME', basename(KONF.dateiname)); setze('BERICHT_AN', KONF.bericht_an);
+setze('OFFENE_ROLLEN', KONF.offene_rollen); setze('WORT_VERKAUF', KONF.offene_rollen.includes('verkauf') ? '' : KONF.wort_verkauf); setze('WORT_KASSE', KONF.wort_kasse); setze('WORT_ADMIN', KONF.wort_admin);
+setze('WORT_ANZEIGE', KONF.offene_rollen.includes('anzeige') ? '' : KONF.wort_anzeige); setze('WORT_ORDER', KONF.offene_rollen.includes('order') ? '' : KONF.wort_order); setze('WORT_KUECHE', KONF.offene_rollen.includes('kueche') ? '' : KONF.wort_kueche); setze('ZUGANGSWORT', ''); setze('DATEINAME', basename(KONF.dateiname)); setze('BERICHT_AN', KONF.bericht_an);
 for (const [n, w] of Object.entries(KONF.konstanten || {})) setze(n, w);
 
 /* ---------- Ersatz für die Google-Dienste, auf Dateien im Datenordner ---------- */
@@ -258,9 +263,11 @@ export function starten() {
       meldungen.push('  http://' + ip + ':' + KONF.port_http + '/' + (httpsServer ? '' : '    (Kamera nur am Rechner selbst)'));
     }
     if (httpsHinweis) meldungen.push('', 'ACHTUNG: ' + httpsHinweis);
-    meldungen.push('', 'Zugangswörter (stehen auch in config.json):',
-      '  Verkauf: ' + KONF.wort_verkauf, '  Kasse:   ' + KONF.wort_kasse, '  Admin:   ' + KONF.wort_admin, '  Anzeige: ' + KONF.wort_anzeige,
-      '  Bestellung aufnehmen: ' + KONF.wort_order, '  Bestellanzeige (Theke/Küche): ' + KONF.wort_kueche);
+    meldungen.push('', 'Zugangswörter (stehen auch in config.json):', '  Terminal (Kasse): ' + KONF.wort_kasse, '  Administrator:    ' + KONF.wort_admin);
+    const NAMEN = { verkauf: 'Verkauf', anzeige: 'Anzeige', order: 'Bestellung aufnehmen', kueche: 'Bestellanzeige' };
+    const mitWort = Object.keys(NAMEN).filter(r => !KONF.offene_rollen.includes(r));
+    meldungen.push('Ohne Wort (nur WLAN): ' + (KONF.offene_rollen.length ? KONF.offene_rollen.map(r => NAMEN[r]).join(', ') : 'keine'));
+    for (const r of mitWort) meldungen.push('  ' + NAMEN[r] + ': ' + KONF['wort_' + { verkauf: 'verkauf', anzeige: 'anzeige', order: 'order', kueche: 'kueche' }[r]]);
     if (ERSTER_START) meldungen.push('', 'Erster Start: Die Wörter wurden eben zufällig vergeben. Bitte notieren oder in config.json ändern.');
     meldungen.push('', 'Beenden mit Strg+C.');
     console.log(meldungen.join('\n'));

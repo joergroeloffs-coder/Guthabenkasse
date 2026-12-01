@@ -1,8 +1,20 @@
-# Guthabenkasse 2.0 — Terminal und Verkauf
+# Guthabenkasse — Überblick (Fassung 3.1)
 
-Seit Fassung 2.0 gibt es zwei Programme mit gemeinsamem Bestand: **`guthabenkasse-terminal.html`** (Aufbuchen, Abbuchen, Karten, Verwaltung, Abschluss) und **`guthabenkasse-verkauf.html`** (nur Abbuchen und Abfragen). Einrichtung, Offline-Strategie, Rollen, Sicherungen und Einschränkungen: [docs/EINRICHTUNG-V2.md](docs/EINRICHTUNG-V2.md). Testbericht: [docs/TESTBERICHT-V2.md](docs/TESTBERICHT-V2.md). Konzept: [docs/BESTAND-UND-KONZEPT.md](docs/BESTAND-UND-KONZEPT.md).
+Vier Programme mit gemeinsamem Bestand, ausgeliefert über eine Startseite (`index.html`):
+**Terminal** (Kasse), **Verkauf** (Handy der Bedienung), **Bestellung** (aufnehmen und Theke/Küche) und **Anzeige für Gäste**.
+Die Ablage läuft entweder **lokal auf einem Laptop im eigenen WLAN** ([`lokal/`](lokal), ohne Internet) oder in Google (`ablage.gs`).
 
-Die Ablage `ablage.gs` ist neu (Version 2, Rollen über drei Zugangswörter) und muss neu veröffentlicht werden.
+* **Anleitung (Heft, 8 Seiten):** [docs/handbuch/Guthabenkasse-Anleitung.pdf](docs/handbuch/Guthabenkasse-Anleitung.pdf)
+* **Kurzkarten** für Verkauf, Bestellung, Theke/Küche: [docs/handbuch/Guthabenkasse-Kurzkarten.pdf](docs/handbuch/Guthabenkasse-Kurzkarten.pdf)
+* Notfallplan: [docs/notfallplan](docs/notfallplan/Notfallplan-Guthabenkasse.pdf), Probefest-Plan: [docs/probefest](docs/probefest/Probefest-Plan.pdf)
+* Lokale Ablage einrichten: [docs/LOKALE-ABLAGE.md](docs/LOKALE-ABLAGE.md); alle Funktionen im Einzelnen: [docs/EINRICHTUNG-V2.md](docs/EINRICHTUNG-V2.md)
+* Konzept: [docs/BESTAND-UND-KONZEPT.md](docs/BESTAND-UND-KONZEPT.md), Testbericht: [docs/TESTBERICHT-V2.md](docs/TESTBERICHT-V2.md)
+
+Zugangswörter: nur **Terminal-Wort** und **Administratorwort**; Verkauf, Anzeige und Bestellung brauchen bei der lokalen Ablage keines (Schutz durch das WLAN-Passwort). Die Google-Ablage verlangt weiter für jede Aufgabe ein Wort.
+
+Bauen: `node bauen/bauen.mjs` (Apps), `node lokal/paket.mjs` (Paket der lokalen Ablage), `sh tests/alle.sh` (alle Prüfreihen).
+
+Der folgende Teil beschreibt die ursprüngliche Einzel-Datei der Fassung 0.x und ist teilweise überholt.
 
 ---
 
@@ -16,8 +28,7 @@ und Bausteine wie die Ticketkasse des Vereins.
 > Vorläufig ohne jede Sicherheit: Karten tragen keine Unterschrift, die
 > Geräterolle ist umstellbar, die Ablage schützt nur ein Zugangswort.
 
-**Für den ersten Abend:** [`Bedienungsanleitung.pdf`](Bedienungsanleitung.pdf)
-(11 Seiten, Stand Fassung 0.11.0, mit Bildern; als [`HTML`](Bedienungsanleitung.html) zum Nachlesen im Browser).
+**Anleitung:** siehe oben (Heft und Kurzkarten). Die alte `Bedienungsanleitung.pdf` gilt nur für Fassung 0.11.
 
 ## Gedanke
 

@@ -115,6 +115,14 @@ Die vierte App `guthabenkasse-bestellung.html` (auf der Startseite „Bestellung
 - **Anzeige (Theke/Küche):** Tickets mit Tisch, laufender Nummer, Uhrzeit, Wartezeit (grün, gelb nach 5, rot nach 10 Minuten), Wünschen und Hinweis. Oben der Filter **Alle / Getränke / Speisen**. Je Gruppe ein großer Knopf: **Anfangen → Fertig → Abgeholt**, mit ↶ geht es einen Schritt zurück. Neue Bestellungen kommen mit Ton. Fertige Tickets stehen gedämpft am Ende.
 - Die Geräte fragen die Ablage alle 3 Sekunden. Bei „Abend abschließen“ und „Neues Fest“ beginnt die Nummerierung neu; die alten Bestellungen sind im Archiv der Ablage.
 
+## Vereinfachung (3.1.0, Skriptfassung 2.4)
+- **Zwei Wörter statt sechs (lokale Ablage):** Nur das **Terminal-Wort** und das **Administratorwort** sind nötig. Verkauf, Anzeige, Bestellung aufnehmen und Bestellanzeige laufen ohne Wort; das Gerät nennt bei jeder Anfrage nur seine Aufgabe (`rolle`). Gesteuert wird das in `config.json` mit `offene_rollen` (Standard alle vier). Wer für eine Aufgabe doch ein Wort will, nimmt sie aus der Liste und trägt `wort_verkauf`, `wort_anzeige`, `wort_order` oder `wort_kueche` ein. Das Terminal (Kasse) und der Administrator sind nie offen. In `ablage.gs` (Google) entspricht dem die Zeile `var OFFENE_ROLLEN = [];`; sie bleibt dort leer, weil die Adresse im Internet steht.
+- **Gerätezeichen automatisch:** Ein frisches Terminal beginnt mit `T`, ein frisches Verkaufsgerät mit `V`. Ist das Zeichen schon vergeben und hat das Gerät noch nichts gebucht und keine Karten gedruckt, wählt es selbst das nächste freie (`MAX_GERAETE` jetzt 6). Das Feld steht unter **Einstellungen → Technik**.
+- **Technik eingeklappt:** Im Terminal steckt in **Verwaltung** (Geräteliste, Abgleich, Sicherungen, Erweitert) und in **Einstellungen** (Gerätezeichen, Ablage, Fassung) alles Technische in einem Bereich „Technik“. Sichtbar bleiben Abrechnung, Artikel und Preise, Anlass, Abend abschließen und Neues Fest.
+- **Start-Reiter im Terminal:** Zahlen des Abends, Knöpfe für die häufigsten Aufgaben, Hinweis auf offene oder abgelehnte Buchungen und eine Liste „Bereit?“ (verbunden, Anlass, Karten, Artikel, weitere Geräte). Ein frisches Terminal ohne Karten und Buchungen öffnet mit diesem Reiter.
+- **Startseite:** vier Aufgaben mit Erklärung, die zuletzt gewählte hervorgehoben.
+- **Anleitung:** Heft und Kurzkarten in `docs/handbuch/` ersetzen die früheren Einzelblätter.
+
 ## Rollen
 Die Rolle ergibt sich aus dem Zugangswort und wird **in der Ablage** geprüft, nicht nur in den Menüs: Verkauf darf abbuchen/abfragen/eigene letzte Buchung zurücknehmen; Kasse zusätzlich aufbuchen, Karten verwalten, Kassenbuch, Abschluss, Sicherung; Administrator zusätzlich Geräte, Einstellungen (Anschreiben, Offline-Limit), Wiederherstellen, neues Fest.
 

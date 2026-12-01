@@ -107,7 +107,7 @@ html,body{margin:0;height:100%;background:var(--kopf);color:var(--papier);font-f
 <div id="einricht"><form id="einrichtForm" autocomplete="off">
   <b style="font-size:18px">Einrichtung des Anzeigegeräts</b>
   <label>Adresse der Ablage<input id="eAdresse" placeholder="https://script.google.com/macros/s/…/exec" spellcheck="false"></label>
-  <label>Zugangswort (Anzeige)<input id="eWort" spellcheck="false"></label>
+  <label>Zugangswort (leer lassen, wenn die Ablage keines verlangt)<input id="eWort" spellcheck="false"></label>
   <label>Standardsprache<select id="eSprache"><option value="de">Deutsch</option><option value="tr">Türkçe</option><option value="en">English</option></select></label>
   <label>Kamera<select id="eKamera"><option value="environment">hinten</option><option value="user">vorn (Selfie-Kamera)</option></select></label>
   <label>Hinweis zur Rückgabe (freiwillig)<input id="eRueck" maxlength="120" placeholder="z. B. Rückgabe an der Kasse am Tresen"></label>
@@ -123,7 +123,7 @@ html,body{margin:0;height:100%;background:var(--kopf);color:var(--papier);font-f
 <script>
 "use strict";
 var KEY = "guthabenkasse.anzeige.v1";
-var VERSION = "3.0.1";
+var VERSION = "3.1.0";
 var cfg = {adresse: "", wort: "", sprache: "de", rueck: "", kamera: "environment"};
 try { var gespeichert = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k in gespeichert) cfg[k] = gespeichert[k]; } catch (e) {}
 if (!cfg.adresse && window.GK_ABLAGE) cfg.adresse = window.GK_ABLAGE;   /* von der lokalen Ablage ausgeliefert */
@@ -157,7 +157,7 @@ function sprachSetzen(s, ausTipp) {
   clearTimeout(sprachTimer);
   if (ausTipp && s !== (cfg.sprache || "de")) sprachTimer = setTimeout(function () { sprachSetzen(cfg.sprache || "de"); }, 45000);
 }
-function bereit() { return !!(cfg.adresse && cfg.wort); }
+function bereit() { return !!cfg.adresse; }   /* das Wort ist nur nötig, wenn die Ablage eines verlangt */
 
 function zuruecksetzen() {
   $("ergebnis").className = ""; zeigtBis = 0;
@@ -199,7 +199,7 @@ function abfragen(roh) {
   var danach = function (f) { setTimeout(function () { laeuft = false; f(); }, Math.max(0, SUCHDAUER - (Date.now() - beginn))); };
   var ende = false, frist = setTimeout(function () { if (!ende) { ende = true; danach(function () { zeigen("fehler", t("netz"), "!", "", t("netzT")); }); } }, 10000);
   fetch(cfg.adresse, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, redirect: "follow",
-                      body: JSON.stringify({aktion: "bestand", wort: cfg.wort, karte: norm})})
+                      body: JSON.stringify({aktion: "bestand", wort: cfg.wort, rolle: "anzeige", karte: norm})})
     .then(function (a) { return a.text(); })
     .then(function (x) {
       if (ende) return; ende = true; clearTimeout(frist);
@@ -263,14 +263,14 @@ $("einrichtForm").addEventListener("submit", function (e) {
   e.preventDefault();
   var a = $("eAdresse").value.trim(), w = $("eWort").value.trim();
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(a) && !/^https?:\/\/[^\/\s]+\/api$/.test(a)) { $("einrichtMeldung").textContent = "Die Adresse muss mit https://script.google.com/ beginnen und auf /exec enden (lokale Ablage: …/api)."; return; }
-  if (!w) { $("einrichtMeldung").textContent = "Das Zugangswort fehlt."; return; }
   cfg.adresse = a; cfg.wort = w; cfg.sprache = $("eSprache").value; cfg.rueck = $("eRueck").value.trim(); var neueKamera = $("eKamera").value; var kameraGewechselt = neueKamera !== (cfg.kamera || "environment"); cfg.kamera = neueKamera; sichern();
   if (kameraGewechselt) { try { if (strom) strom.getTracks().forEach(function (x) { x.stop(); }); } catch (f) {} strom = null; kameraStart(); }
   $("einrichtMeldung").textContent = "…prüft";
-  fetch(a, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, redirect: "follow", body: JSON.stringify({aktion: "bestand", wort: w, karte: "GK-X0000"})})
+  fetch(a, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, redirect: "follow", body: JSON.stringify({aktion: "bestand", wort: w, rolle: "anzeige", karte: "GK-X0000"})})
     .then(function (r) { return r.text(); }).then(function (x) {
       var j = null; try { j = JSON.parse(x); } catch (f) {}
       if (j && j.ok) { $("einricht").classList.remove("zeigt"); zuruecksetzen(); }
+      else if (j && j.fehler && /Zugangswort/.test(j.fehler) && !w) $("einrichtMeldung").textContent = "Die Ablage verlangt für die Anzeige ein Zugangswort.";
       else if (j && j.fehler && /Zugangswort/.test(j.fehler)) $("einrichtMeldung").textContent = "Die Ablage kennt dieses Wort nicht. Prüfen: (1) Ist es dieselbe Adresse wie im Terminal und stammt sie von der Bereitstellung mit dem neuen Skript? (2) Steht im Skript var WORT_ANZEIGE = \"…\" mit genau diesem Wort? (3) Wurde danach eine NEUE VERSION bereitgestellt (Bereitstellen → Bereitstellungen verwalten → Stift → Neue Version)?";
       else $("einrichtMeldung").textContent = (j && j.fehler) ? "Die Ablage lehnt ab: " + j.fehler : "Keine gültige Antwort der Ablage.";
     }).catch(function () { $("einrichtMeldung").textContent = "Die Ablage ist nicht erreichbar."; });

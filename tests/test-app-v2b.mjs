@@ -92,9 +92,16 @@ A.srv.post('ka', { aktion: 'karten', was: 'anlegen', karten: [{ nr: 'A0500', cod
 A.srv.post('ka', { aktion: 'sync', geraet: { id: 'T', schluessel: await T.evaluate(() => db.schluessel) }, cursor: 0, kv: 0, neu: [{ id: 'x500', karte: 'A0500', cent: 500, art: 'auf', zeit: Date.now(), geraet: 'T', n: 9000, k: 'k' }] });
 const T3 = await A.seite('terminal', 'T', 'ka', 'Neu');   // gleicher Buchstabe, neuer Browser = fremder Schlüssel
 await T3.evaluate(() => syncJetzt(5000)); await w(T3, 800);
-t('Buchstabe belegt: Fehler sichtbar', await T3.evaluate(() => /Gerätebuchstabe/.test(statusText())));
-await T3.evaluate(() => { window.__m = []; melden = function (x) { window.__m.push(x); }; kartenDrucken(); });
-t('Druck ohne Abgleich gesperrt', (await T3.evaluate(() => window.__m.join('|'))).includes('abgleichen'));
+await w(T3, 800);
+t('Buchstabe belegt: das neue Gerät wählt selbst einen anderen', await T3.evaluate(() => db.geraet !== 'T' && /^[A-Z]$/.test(db.geraet)), await T3.evaluate(() => db.geraet));
+t('Danach ohne Fehler abgeglichen', await T3.evaluate(() => !/Gerätebuchstabe/.test(statusText()) && sync.online === true));
+// Hat das Gerät schon eigene Buchungen, bleibt der Fehler sichtbar (das Zeichen steckt in den Buchungen)
+await T3.evaluate(() => { db.geraet = 'T'; db.buchungen.push({ id: 'lokalT1', karte: 'A0500', cent: -100, art: 'ab', zeit: Date.now(), geraet: 'T', n: 1, k: 'x' }); sichern(); });
+await T3.evaluate(() => syncJetzt(5000)); await w(T3, 600);
+t('Mit eigenen Buchungen: Fehler bleibt sichtbar', await T3.evaluate(() => /Gerätebuchstabe/.test(statusText())));
+// Ohne Abgleich kein Kartendruck
+A.steuer.offline = true; const T4 = await A.seite('terminal', 'U', 'ka', 'Neu4'); await T4.evaluate(() => { window.__m = []; melden = function (x) { window.__m.push(x); }; kartenDrucken(); });
+t('Druck ohne Abgleich gesperrt', (await T4.evaluate(() => window.__m.join('|'))).includes('abgleichen')); A.steuer.offline = false;
 await T3.evaluate(() => { db.geraet = 'Q'; sichern(); window.confirm = () => true; });
 await T3.evaluate(() => { reiterZeigen('verwaltung'); }); await w(T3, 300);
 await T3.evaluate(() => document.getElementById('vNeuLaden').click()); await w(T3, 2500);

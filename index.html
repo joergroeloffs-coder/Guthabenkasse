@@ -3,23 +3,40 @@
 <title>Guthabenkasse · Fering Vereinsmanager</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-body{margin:0;font-family:Georgia,serif;background:#0C1D14;color:#F3EEDD;min-height:100vh;display:flex;align-items:center;justify-content:center}
-main{max-width:460px;padding:24px;width:100%;box-sizing:border-box}
-h1{font-weight:400;margin:0 0 6px}p{color:#B9C7BC;font:14px/1.5 system-ui,sans-serif}
-a{display:block;margin:14px 0;padding:20px;border-radius:10px;text-decoration:none;color:#0C1D14;background:#F3EEDD;font:600 20px system-ui,sans-serif}
-a small{display:block;font:400 14px system-ui,sans-serif;margin-top:4px;color:#3b4a40}
-a.v{background:#C9A24A}a.a{background:#8FB09E}a.b{background:#E8B8A0}a.zuletzt{outline:4px solid #F3EEDD;outline-offset:3px}
+:root{--kopf:#0C1D14;--papier:#F3EEDD;--tinte:#10251A}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,serif;background:var(--kopf);color:var(--papier);min-height:100vh;display:flex;justify-content:center;padding:24px 16px}
+main{max-width:560px;width:100%}
+h1{font-weight:400;font-size:30px;margin:8px 0 4px}
+.unter{color:#B9C7BC;font:15px/1.5 system-ui,sans-serif;margin:0 0 18px}
+#zuletzt{display:none;background:#1c3326;border-radius:8px;padding:9px 12px;margin:0 0 14px;font:14px system-ui,sans-serif;color:#cfe0d4}
+.wahl{display:grid;gap:12px}
+a.k{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:12px;text-decoration:none;color:var(--tinte);background:var(--papier);font:600 21px system-ui,sans-serif}
+a.k .sym{font-size:30px;width:38px;text-align:center}
+a.k small{display:block;font:400 14px/1.35 system-ui,sans-serif;margin-top:3px;color:#3b4a40}
+a.v{background:#C9A24A}a.a{background:#8FB09E}a.b{background:#E8B8A0}
+a.k.zuletzt{outline:4px solid #fff;outline-offset:3px}
+h2{font:600 15px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9fb3a6;margin:26px 0 8px}
+ol{margin:0;padding-left:22px;color:#cfe0d4;font:15px/1.6 system-ui,sans-serif}
+.hinweis{margin-top:22px;color:#8aa093;font:13px/1.5 system-ui,sans-serif}
 </style></head><body><main>
-<h1>Guthabenkasse</h1><p>Vier Programme mit gemeinsamem Bestand. Jedes Gerät bekommt genau eine Aufgabe: bitte auswählen.</p><p id="zuletzt" style="display:none"></p>
-<a href="guthabenkasse-terminal.html">Terminal<small>Aufbuchen, Abbuchen, Karten, Abschluss, Verwaltung</small></a>
-<a class="v" href="guthabenkasse-verkauf.html">Verkauf<small>Nur abbuchen und Guthaben ansehen</small></a>
-<a class="b" href="guthabenkasse-bestellung.html">Bestellung<small>Bestellungen aufnehmen (Handy) und auf Theke oder Küche anzeigen</small></a>
-<a class="a" href="guthabenkasse-anzeige.html">Anzeige<small>Für Gäste: Karte vorhalten, Guthaben sehen</small></a>
+<h1>Guthabenkasse</h1>
+<p class="unter">Wofür soll dieses Gerät da sein? Eine Aufgabe wählen, fertig.</p>
+<p id="zuletzt"></p>
+<div class="wahl">
+<a class="k" href="guthabenkasse-terminal.html"><span class="sym">🧾</span><span>Terminal<small>Kasse: Guthaben aufladen, Karten drucken, Abrechnung. Ein Gerät, mit Terminal-Wort.</small></span></a>
+<a class="k v" href="guthabenkasse-verkauf.html"><span class="sym">🍺</span><span>Verkauf<small>Abbuchen mit der Karte, Artikel antippen. Für jede Bedienung ein Handy.</small></span></a>
+<a class="k b" href="guthabenkasse-bestellung.html"><span class="sym">📝</span><span>Bestellung<small>Bestellungen am Tisch aufnehmen, oder als Anzeige für Theke und Küche.</small></span></a>
+<a class="k a" href="guthabenkasse-anzeige.html"><span class="sym">👀</span><span>Anzeige für Gäste<small>Gast hält die Karte davor und sieht sein Guthaben. Tablet am Eingang.</small></span></a>
+</div>
+<h2>Neues Gerät?</h2>
+<ol><li>Im WLAN dieselbe Adresse öffnen wie auf den anderen Geräten.</li><li>Die Aufgabe antippen.</li><li>Nur das Terminal braucht ein Wort. Alles andere ist sofort bereit.</li></ol>
+<p class="hinweis">Jedes Gerät hat genau eine Aufgabe. Die Daten liegen auf dem Laptop im WLAN (lokale Ablage) oder in Google, je nach Einrichtung.</p>
 </main>
 <script>
 (function () {
-  var KEY = "guthabenkasse.start", namen = { terminal: "Terminal", verkauf: "Verkauf", anzeige: "Anzeige", bestellung: "Bestellung" };
-  var links = document.querySelectorAll("a[href^=guthabenkasse-]");
+  var KEY = "guthabenkasse.start", namen = { terminal: "Terminal", verkauf: "Verkauf", anzeige: "Anzeige für Gäste", bestellung: "Bestellung" };
+  var links = document.querySelectorAll("a.k");
   Array.prototype.forEach.call(links, function (a) {
     var r = a.getAttribute("href").replace("guthabenkasse-", "").replace(".html", "");
     a.addEventListener("click", function () { try { localStorage.setItem(KEY, r); } catch (e) {} });
@@ -27,7 +44,7 @@ a.v{background:#C9A24A}a.a{background:#8FB09E}a.b{background:#E8B8A0}a.zuletzt{o
   try {
     var z = localStorage.getItem(KEY);
     if (namen[z]) {
-      var p = document.getElementById("zuletzt"); p.style.display = ""; p.textContent = "Dieses Gerät war zuletzt: " + namen[z] + ".";
+      var p = document.getElementById("zuletzt"); p.style.display = "block"; p.textContent = "Dieses Gerät war zuletzt: " + namen[z] + ".";
       Array.prototype.forEach.call(links, function (a) { if (a.getAttribute("href") === "guthabenkasse-" + z + ".html") a.className += " zuletzt"; });
     }
   } catch (e) {}

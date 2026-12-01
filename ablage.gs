@@ -55,11 +55,14 @@
        Änderungen, die letzten 12 bleiben) und auf Wunsch.
 ======================================================================== */
 
-var SKRIPT_VERSION = "2.3";
+var SKRIPT_VERSION = "2.4";
 var WORT_VERKAUF = "";
 var WORT_KASSE   = "";
 var WORT_ADMIN   = "";
 var WORT_ANZEIGE = "";   /* für das Anzeigegerät: darf nur den Bestand einer gescannten Karte abfragen */
+/* Rollen, die kein Zugangswort brauchen (nur sinnvoll im eigenen WLAN, zum Beispiel bei der lokalen Ablage):
+   ["verkauf", "anzeige", "order", "kueche"]. Terminal (Kasse) und Administrator brauchen immer ihr Wort. */
+var OFFENE_ROLLEN = [];
 var WORT_ORDER  = "";   /* Bedienung: Bestellungen aufnehmen (App „Bestellung“) */
 var WORT_KUECHE = "";   /* Theke und Küche: Bestellungen sehen und abhaken */
 var ZUGANGSWORT  = "hier-ein-eigenes-wort-eintragen";   /* alt: gilt als Kassenwort */
@@ -70,7 +73,7 @@ var GEBUEHR_PROZENT  = 0;     /* Anteil am Umsatz, im Bericht, wenn > 0 */
 var OFFLINE_LIMIT    = 2000;  /* Cent: so viel darf ein Gerät je Karte offline abbuchen */
 var ANSCHREIBEN_STANDARD = false;
 var ANSCHREIBEN_GRENZE   = 5000;
-var MAX_GERAETE      = 3;
+var MAX_GERAETE      = 6;
 var STORNO_FENSTER   = 120000;     /* Verkauf: eigene letzte Abbuchung, 2 Minuten */
 var SICHERUNG_ABSTAND = 20 * 60000;
 var SICHERUNG_BEHALTEN = 12;
@@ -80,12 +83,12 @@ var ONLINE_FENSTER   = 75000;      /* "aktuell online": Kontakt in den letzten 7
 /* Adresse im Browser öffnen: zeigt, welche Fassung läuft und welche Wörter eingetragen sind (nie die Wörter selbst). */
 function doGet() {
   var t = "Guthabenkasse Ablage – Skriptfassung " + SKRIPT_VERSION + "\n\nEingetragene Zugangswörter:\n" +
-    "  Verkauf:  " + (WORT_VERKAUF ? "ja (" + WORT_VERKAUF.length + " Zeichen)" : "NEIN") + "\n" +
+    "  Verkauf:  " + (OFFENE_ROLLEN.indexOf("verkauf") >= 0 ? "offen (kein Wort nötig)" : (WORT_VERKAUF ? "ja (" + WORT_VERKAUF.length + " Zeichen)" : "NEIN")) + "\n" +
     "  Kasse:    " + (WORT_KASSE ? "ja (" + WORT_KASSE.length + " Zeichen)" : (ZUGANGSWORT ? "über ZUGANGSWORT (alt)" : "NEIN")) + "\n" +
     "  Admin:    " + (WORT_ADMIN ? "ja (" + WORT_ADMIN.length + " Zeichen)" : "NEIN") + "\n" +
-    "  Anzeige:  " + (WORT_ANZEIGE ? "ja (" + WORT_ANZEIGE.length + " Zeichen)" : "NEIN") + "\n" +
-    "  Bestellung aufnehmen: " + (WORT_ORDER ? "ja (" + WORT_ORDER.length + " Zeichen)" : "nein") + "\n" +
-    "  Bestellanzeige (Theke/Küche): " + (WORT_KUECHE ? "ja (" + WORT_KUECHE.length + " Zeichen)" : "nein") + "\n\nDatei: " + DATEINAME + "\n";
+    "  Anzeige:  " + (OFFENE_ROLLEN.indexOf("anzeige") >= 0 ? "offen (kein Wort nötig)" : (WORT_ANZEIGE ? "ja (" + WORT_ANZEIGE.length + " Zeichen)" : "NEIN")) + "\n" +
+    "  Bestellung aufnehmen: " + (OFFENE_ROLLEN.indexOf("order") >= 0 ? "offen (kein Wort nötig)" : (WORT_ORDER ? "ja (" + WORT_ORDER.length + " Zeichen)" : "nein")) + "\n" +
+    "  Bestellanzeige (Theke/Küche): " + (OFFENE_ROLLEN.indexOf("kueche") >= 0 ? "offen (kein Wort nötig)" : (WORT_KUECHE ? "ja (" + WORT_KUECHE.length + " Zeichen)" : "nein")) + "\n\nDatei: " + DATEINAME + "\n";
   return ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -103,7 +106,14 @@ function doPost(e) {
 
 
 /* ============================== Rollen ============================== */
-function rolleVon(wort) {
+function rolleVon(wort, anspruch) {
+  var r = rolleAusWort(wort);
+  if (r) return r;
+  /* Offene Rollen: das Gerät sagt, welche Aufgabe es hat; mehr als diese vier gibt es ohne Wort nicht */
+  if (anspruch && { verkauf: 1, anzeige: 1, order: 1, kueche: 1 }[anspruch] && OFFENE_ROLLEN.indexOf(anspruch) >= 0) return anspruch;
+  return "";
+}
+function rolleAusWort(wort) {
   if (!wort) return "";
   if (WORT_ADMIN && wort === WORT_ADMIN) return "admin";
   if (WORT_KASSE ? wort === WORT_KASSE : wort === ZUGANGSWORT) return "kasse";
@@ -133,7 +143,7 @@ function verarbeiten(e) {
     return { fehler: "Unlesbare Anfrage" };
   }
 
-  var rolle = rolleVon(anfrage.wort);
+  var rolle = rolleVon(anfrage.wort, anfrage.rolle);
   if (!rolle) return { fehler: "Das Zugangswort stimmt nicht." };
 
   /* Zwei Geräte können im selben Augenblick schreiben wollen. Ohne Sperre

@@ -6,7 +6,7 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 let ok = 0, bad = 0; const t = (n, c, extra = '') => { if (c) ok++; else { bad++; console.log('FAIL', n, extra); } };
 const ORDNER = mkdtempSync(join(process.env.GK_TESTTMP || tmpdir(), 'gk-lokal-'));
 const HTTP = 18080, HTTPS = 18443, SMTP = 18025;
-const konf = { port_http: HTTP, port_https: HTTPS, https: true, wort_verkauf: 'vk1', wort_kasse: 'ka1', wort_admin: 'ad1', wort_anzeige: 'an1',
+const konf = { port_http: HTTP, port_https: HTTPS, https: true, offene_rollen: [], wort_verkauf: 'vk1', wort_kasse: 'ka1', wort_admin: 'ad1', wort_anzeige: 'an1',
   bericht_an: 'gast@example.org', smtp: { host: '127.0.0.1', port: SMTP, benutzer: 'u', passwort: 'p', von: 'kasse@example.org' } };
 writeFileSync(join(ORDNER, 'config.json'), JSON.stringify(konf));
 let proc;

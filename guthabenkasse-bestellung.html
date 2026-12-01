@@ -92,7 +92,7 @@ body.anzeige{background:#14231a;color:var(--papier)}body.anzeige main{padding:10
 </form></div>
 <script>
 "use strict";
-var KEY = "guthabenkasse.bestellung.v1", VERSION = "3.0.1";
+var KEY = "guthabenkasse.bestellung.v1", VERSION = "3.1.0";
 var GRUPPEN = {G: "Getränke", S: "Speisen"};
 var cfg = {adresse: "", wort: "", funktion: "", name: "", ton: true, filter: "alle"};
 try { var gs = JSON.parse(localStorage.getItem(KEY) || "{}"); for (var k in gs) cfg[k] = gs[k]; } catch (e) {}
@@ -102,7 +102,7 @@ var ausgang = []; try { ausgang = JSON.parse(localStorage.getItem(KEY + ".aus") 
 function ausSichern() { try { localStorage.setItem(KEY + ".aus", JSON.stringify(ausgang)); } catch (e) {} }
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
-function bereit() { return !!(cfg.adresse && cfg.wort && cfg.funktion); }
+function bereit() { return !!(cfg.adresse && cfg.funktion); }   /* das Wort ist nur nötig, wenn die Ablage eines verlangt */
 function zeit(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
 var versatz = 0;   /* Uhr der Ablage minus Uhr dieses Geräts: so stimmen „vor x min“ auch, wenn die Geräteuhr falsch geht */
 function jetzt() { return Date.now() + versatz; }
@@ -111,7 +111,7 @@ function vor(ms) { var m = Math.max(0, Math.round((jetzt() - ms) / 60000)); retu
 /* ---------- Verbindung ---------- */
 var daten = {orders: {}, cursor: 0, epoche: null, artikel: [], rolle: ""}, online = false, laeuftGerade = false, fehlerText = "";
 function api(q) {
-  q.aktion = "bestellung"; q.wort = cfg.wort;
+  q.aktion = "bestellung"; q.wort = cfg.wort; q.rolle = cfg.funktion === "anzeige" ? "kueche" : "order";
   var frist = new Promise(function (_, nein) { setTimeout(function () { nein(new Error("Zeitüberschreitung")); }, 12000); });
   var ruf = fetch(cfg.adresse, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, redirect: "follow", body: JSON.stringify(q)})
     .then(function (r) { return r.text(); }).then(function (t) { var a; try { a = JSON.parse(t); } catch (e) { throw new Error("Keine gültige Antwort"); } return a; });
@@ -343,7 +343,7 @@ function einrichtungOeffnen() {
 function fktAnpassen() {
   var f = document.querySelector('input[name=fkt]:checked').value;
   $("eNameBox").style.display = f === "aufnehmen" ? "" : "none";
-  $("eWortLabel").textContent = f === "aufnehmen" ? "Zugangswort (Bestellung aufnehmen)" : "Zugangswort (Bestellanzeige)";
+  $("eWortLabel").textContent = f === "aufnehmen" ? "Zugangswort (leer lassen, wenn keines verlangt wird)" : "Zugangswort (leer lassen, wenn keines verlangt wird)";
 }
 Array.prototype.forEach.call(document.querySelectorAll("input[name=fkt]"), function (r) { r.addEventListener("change", fktAnpassen); });
 $("eZu").addEventListener("click", function () { $("einricht").classList.remove("zeigt"); });
@@ -351,16 +351,15 @@ $("einrichtForm").addEventListener("submit", function (e) {
   e.preventDefault();
   var f = document.querySelector('input[name=fkt]:checked').value, a = $("eAdresse").value.trim(), w = $("eWort").value.trim();
   if (!/^https?:\/\/[^\/\s]+\/(api|.*\/exec)$/.test(a)) { $("einrichtMeldung").textContent = "Die Adresse muss auf /api (lokale Ablage) oder /exec (Google) enden."; return; }
-  if (!w) { $("einrichtMeldung").textContent = "Das Zugangswort fehlt."; return; }
   $("einrichtMeldung").textContent = "…prüft";
-  var alt = {adresse: cfg.adresse, wort: cfg.wort}; cfg.adresse = a; cfg.wort = w;
+  var alt = {adresse: cfg.adresse, wort: cfg.wort, funktion: cfg.funktion}; cfg.adresse = a; cfg.wort = w; cfg.funktion = f;
   api({was: "liste", cursor: 0}).then(function (r) {
-    if (!r.ok) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; $("einrichtMeldung").textContent = /Zugangswort/.test(r.fehler || "") ? "Das Zugangswort stimmt nicht." : "Die Ablage lehnt ab: " + (r.fehler || "?"); return; }
-    if (f === "anzeige" && r.rolle === "order") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur aufnehmen, nicht abhaken. Bitte das Wort für die Bestellanzeige nehmen."; return; }
-    if (f === "aufnehmen" && r.rolle === "kueche") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur ansehen und abhaken. Bitte das Wort für die Bestellaufnahme nehmen."; return; }
+    if (!r.ok) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = /Zugangswort/.test(r.fehler || "") ? (w ? "Das Zugangswort stimmt nicht." : "Die Ablage verlangt für diese Aufgabe ein Zugangswort.") : "Die Ablage lehnt ab: " + (r.fehler || "?"); return; }
+    if (f === "anzeige" && r.rolle === "order") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur aufnehmen, nicht abhaken. Bitte das Wort für die Bestellanzeige nehmen."; return; }
+    if (f === "aufnehmen" && r.rolle === "kueche") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur ansehen und abhaken. Bitte das Wort für die Bestellaufnahme nehmen."; return; }
     cfg.funktion = f; cfg.name = $("eName").value.trim().slice(0, 30); sichern(); daten = {orders: {}, cursor: 0, epoche: null, artikel: [], rolle: r.rolle}; ersterAbgleich = true;
     $("einricht").classList.remove("zeigt"); modusSetzen(); abgleichen();
-  }, function (er) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; $("einrichtMeldung").textContent = "Die Ablage ist nicht erreichbar (" + er.message + ")."; });
+  }, function (er) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Die Ablage ist nicht erreichbar (" + er.message + ")."; });
 });
 function wachhalten() { try { if (navigator.wakeLock && !document.hidden && cfg.funktion) navigator.wakeLock.request("screen").then(function (w) {}, function () {}); } catch (e) {} }
 document.addEventListener("visibilitychange", function () { if (!document.hidden) { wachhalten(); abgleichen(); } });

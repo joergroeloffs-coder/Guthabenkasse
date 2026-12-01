@@ -1,0 +1,130 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Guthabenkasse – Anleitung</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}
+body{margin:0;font-family:'Liberation Sans',Arial,sans-serif;color:#10251A;font-size:10pt;line-height:1.38}
+.seite{width:210mm;height:297mm;padding:14mm 16mm;page-break-after:always;overflow:hidden;position:relative}
+h1{font-family:Georgia,serif;font-size:22pt;margin:0 0 2mm}h1 small{display:block;font-size:10pt;font-family:'Liberation Sans',Arial,sans-serif;color:#57685C;font-weight:400;margin-top:1mm}
+h2{font-size:12.5pt;margin:5mm 0 1.6mm;border-bottom:2px solid #1E5C3E;padding-bottom:.5mm}h2:first-of-type{margin-top:3mm}
+p{margin:1mm 0}.schritt{display:flex;gap:3mm;margin:1.5mm 0}.nr{flex:0 0 6mm;height:6mm;border-radius:50%;background:#1E5C3E;color:#fff;font-weight:700;text-align:center;line-height:6mm;font-size:9pt}.schritt div{flex:1}
+table{width:100%;border-collapse:collapse;margin-top:1.5mm;font-size:9.3pt}th{background:#F5EEDC;text-align:left;padding:1.5mm;border:1px solid #8a7a52}td{border:1px solid #8a7a52;padding:1.4mm;vertical-align:top}
+.box{background:#F5EEDC;border-left:4mm solid #B08D3C;padding:2.3mm 4mm;margin:3mm 0;border-radius:2mm}.box.rot{border-color:#93382B;background:#F7E7E2}.box.gruen{border-color:#1E5C3E;background:#E7F0EA}.box p{margin:0}
+.fuss{position:absolute;left:16mm;right:16mm;bottom:10mm;display:flex;justify-content:space-between;font-size:9pt;color:#57685C;border-top:1px solid #CDB77E;padding-top:2mm}
+.zwei{display:flex;gap:7mm}.zwei>div{flex:1;min-width:0}.z td{height:9mm}
+.status{display:flex;gap:2mm;margin:2mm 0;flex-wrap:wrap}.st{padding:1mm 3mm;border-radius:4mm;color:#fff;font-weight:700;font-size:9pt}</style></head><body>
+
+<section class="seite"><h1>Guthabenkasse – Anleitung<small>Für Feste mit Guthabenkarten: aufladen, bezahlen, bestellen, abrechnen. Diese Anleitung ersetzt alle früheren Blätter.</small></h1>
+<h2>Was ist das?</h2>
+<p>Gäste bekommen eine Karte mit QR-Code und einem Guthaben. An den Verkaufsgeräten wird abgebucht, der Rest wird am Ende ausgezahlt. Alles läuft über einen Laptop im eigenen WLAN (die „Ablage“). Es braucht kein Internet. Jedes Gerät hat <b>eine Aufgabe</b>, die man beim ersten Öffnen antippt.</p>
+<h2>Die Aufgaben</h2>
+<table><tr><th>Aufgabe</th><th>Gerät</th><th>Was es tut</th><th>Wort</th></tr><tr><td><b>Terminal</b></td><td>1 Laptop oder Tablet</td><td>Guthaben aufladen, Karten drucken, Auszahlung, Abrechnung, Einstellungen</td><td><b>Terminal-Wort</b></td></tr><tr><td><b>Verkauf</b></td><td>Handy je Bedienung</td><td>Abbuchen mit der Karte, Artikel antippen, eigene Buchungen zurücknehmen</td><td>keines</td></tr><tr><td><b>Bestellung aufnehmen</b></td><td>Handy je Bedienung</td><td>Bestellungen am Tisch aufnehmen</td><td>keines</td></tr><tr><td><b>Bestellanzeige</b></td><td>Tablet an Theke / Küche</td><td>Bestellungen sehen, abhaken</td><td>keines</td></tr><tr><td><b>Anzeige für Gäste</b></td><td>Tablet am Eingang</td><td>Gast hält die Karte davor und sieht sein Guthaben</td><td>keines</td></tr><tr><td><b>Ablage</b></td><td>Laptop mit Programm</td><td>Speichert den Bestand, verbindet alle Geräte</td><td>–</td></tr></table>
+<h2>Zwei Wörter, mehr nicht</h2>
+<p><b>Terminal-Wort:</b> öffnet das Terminal. <b>Administratorwort:</b> wird bei heiklen Dingen jedes Mal abgefragt (Abend abschließen, Neues Fest, Gerät entfernen, Sicherung einspielen). Alle anderen Geräte brauchen kein Wort. Geschützt sind sie durch das <b>WLAN-Passwort</b> des Routers: Wer dort nicht drin ist, kommt nicht an die Ablage.</p>
+<div class="box"><p><b>Merke:</b> Das WLAN-Passwort nur an die Mitarbeitenden geben. Wer im WLAN ist, kann Karten abbuchen. Gäste bekommen das Passwort nicht.</p></div>
+<h2>Wie die Menüs heißen</h2>
+<p>Das Terminal hat die Reiter <b>Start, Aufbuchen, Abbuchen, Auszahlung, Karten, Verwaltung, Einstellungen</b>. Auf dem Handy heißt „Einstellungen“ kurz <b>Optionen</b>. Alles Technische (Geräteliste, Gerätezeichen, Ablage, Sicherungen) steckt in einem eingeklappten Bereich <b>„Technik“</b>. Normalerweise braucht ihr ihn nicht.</p>
+<div class="box gruen"><p><b>Für Eilige:</b> Seite 2 einrichten, Seite 3 vorbereiten, Seite 4 und 5 am Fest, Seite 6 am Ende, Seite 7 bei Problemen.</p></div>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 1 von 8</span></div></section>
+
+<section class="seite"><h1>1 · Einrichten<small>Einmal je Fest oder je Gerät. Etwa 20 Minuten.</small></h1>
+<h2>A · Laptop und Router</h2>
+<div class="schritt"><span class="nr">1</span><div>Router einstecken (Netzteil oder Powerbank), 2 Minuten warten. Das WLAN bekommt ein eigenes Passwort.</div></div>
+<div class="schritt"><span class="nr">2</span><div>Laptop ans Netz, mit dem Router verbinden (Kabel ist am sichersten), <b>Energiesparen und Ruhezustand ausschalten</b>.</div></div>
+<div class="schritt"><span class="nr">3</span><div><b>Programm starten</b>: Windows <b>start.bat</b> doppelklicken, Mac/Linux <b>start.sh</b>. Das Fenster zeigt die Adressen und die zwei Wörter. <b>Fenster offen lassen.</b></div></div>
+<div class="box"><p>Beim <b>ersten Start</b> erzeugt das Programm zwei Wörter. Sie stehen im Fenster und in der Datei <b>config.json</b>. Auf Seite 8 kannst du sie in ein Formular eintragen.</p></div>
+<h2>B · Ein Gerät einrichten</h2>
+<div class="schritt"><span class="nr">1</span><div>Das Gerät mit dem WLAN verbinden. Im Browser die Adresse aus dem Programmfenster öffnen, <b>https://…:8443/</b>. Kommt eine Warnung zum Zertifikat: <b>Erweitert → Weiter</b> (iPhone: Details → Website besuchen). Das ist einmal nötig.</div></div>
+<div class="schritt"><span class="nr">2</span><div>Auf der Startseite die <b>Aufgabe antippen</b>. Die Adresse der Ablage ist schon eingetragen.</div></div>
+<div class="schritt"><span class="nr">3</span><div>Je nach Aufgabe noch eine Angabe, siehe Tabelle. Danach ist das Gerät bereit.</div></div>
+<table><tr><th>Aufgabe</th><th>Das ist noch zu tun</th></tr><tr><td><b>Terminal</b></td><td>Einstellungen → Technik → Ablage: das <b>Terminal-Wort</b> eintragen. Unter Einstellungen den <b>Anlass</b> (Name, Verein) eintragen, er steht auf den Karten.</td></tr><tr><td><b>Verkauf</b></td><td>Optionen: bei „Name der Bedienung“ den Vornamen eintragen. Er steht in der Abrechnung. Ein Wort ist nicht nötig.</td></tr><tr><td><b>Bestellung aufnehmen</b></td><td>Den Titel <b>5-mal antippen</b>: Funktion „Bestellung aufnehmen“, Namen der Bedienung eintragen, speichern.</td></tr><tr><td><b>Bestellanzeige</b></td><td>Den Titel 5-mal antippen: Funktion „Bestellungen anzeigen“, speichern.</td></tr><tr><td><b>Anzeige für Gäste</b></td><td>Den Titel 5-mal antippen: Sprache und Kamera (hinten) wählen, einen Hinweis zur Rückgabe eintragen („Rückgabe an der Kasse“), speichern. Tablet fest aufstellen, Display nicht ausgehen lassen.</td></tr></table>
+<h2>C · Gerätezeichen und Kontrolle</h2>
+<p>Jedes Gerät bekommt ein <b>Gerätezeichen</b> (ein Buchstabe). Das Terminal beginnt mit <b>T</b>, Verkaufsgeräte mit <b>V</b>. Ist ein Zeichen schon vergeben, wählt das neue Gerät <b>selbst das nächste freie</b>. Nichts einzutragen. Karten tragen das Zeichen des Terminals in ihrer Nummer (zum Beispiel T0042).</p>
+<p><b>Kontrolle:</b> Am Terminal zeigt <i>Start</i> ganz unten „Weitere Geräte verbunden“. Jedes Gerät zeigt oben den Chip <b>„online“</b>. Steht dort „ohne Verbindung“, siehe Seite 7.</p>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 2 von 8</span></div></section>
+
+<section class="seite"><h1>2 · Vor dem Fest<small>Am besten ein, zwei Tage vorher am Terminal.</small></h1>
+<h2>A · Karten anlegen und drucken</h2>
+<div class="schritt"><span class="nr">1</span><div><i>Karten → Neue Karten drucken</i>. Entweder die <b>Anzahl</b> eintippen, oder <b>Namen</b> (eine Zeile je Gast) oder eine <b>Gästeliste</b> (Excel, ODS oder CSV) hineinziehen.</div></div>
+<div class="schritt"><span class="nr">2</span><div>Die <b>Vorschau</b> zeigt, was angelegt wird. Erst nach Prüfen (Anzahl, Namen, Nummern) auf <b>anlegen und drucken</b>. Auf A4 passen 8 Karten (2 × 4).</div></div>
+<div class="schritt"><span class="nr">3</span><div><b>Rückseite:</b> Blatt wenden und die Rückseite drucken (<i>Karten → Rückseite der Karten</i>, Standard ist die Anleitung für die Gäste). Mit einem Blatt Papier probieren.</div></div>
+<div class="schritt"><span class="nr">4</span><div>Karten ausschneiden. <b>Eine Karte scannen</b> (am Verkaufsgerät oder an der Anzeige), bevor alle verteilt werden. Dazu 10 Karten Reserve drucken.</div></div>
+<p>Nachdrucken: <i>Karten → Bestehende Karten nochmal drucken</i>. Vorab laden (zum Beispiel bei Einladung durch den Gastgeber): <i>Karten → Karten vorab aufladen</i>.</p>
+<h2>B · Artikel und Preise</h2>
+<p>Am Terminal <i>Verwaltung → Artikel und Preise</i>. Eine Zeile je Artikel: <b>Name; Preis; Gruppe</b>. Höchstens 30.</p>
+<table><tr><td><span style="font-family:monospace">Bier 0,3 l; 3,80; Getränk</span></td><td>erscheint als Taste in Abbuchen und Bestellung (Reiter Getränke)</td></tr>
+<tr><td><span style="font-family:monospace">Schnitzel; 14,50; Speise</span></td><td>erscheint in der Bestellung unter Speisen</td></tr></table>
+<p>Ohne Gruppe gilt „Getränk“. <b>Speichern</b> drücken. Nach dem nächsten Abgleich haben alle Geräte die Liste. Eine leere Liste bedeutet: Beträge werden von Hand eingetippt, und die Bestellung hat keine Artikel zur Auswahl.</p>
+<h2>C · Alles prüfen</h2>
+<table><tr><td>☐ Router und Laptop laufen, alle Geräte „online“</td><td>☐ Anlass eingetragen</td></tr>
+<tr><td>☐ Karten gedruckt und gescannt</td><td>☐ Artikel und Preise gespeichert</td></tr>
+<tr><td>☐ Anzeige am Eingang aufgebaut</td><td>☐ Notfallplan und Papierliste ausgedruckt</td></tr>
+<tr><td>☐ Powerbanks, Kabel, Stifte</td><td>☐ Stick für die Sicherung am Ende</td></tr></table>
+<div class="box gruen"><p><b>Probelauf:</b> Zwei Karten aufbuchen, mit dem Verkaufsgerät abbuchen, zurücknehmen, an der Anzeige ansehen, eine Bestellung aufnehmen und abhaken. Danach „Abend abschließen“ <b>nicht</b> ausführen. Zum Löschen der Testdaten <i>Einstellungen → Betrieb auf Null setzen</i>.</p></div>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 3 von 8</span></div></section>
+
+<section class="seite"><h1>3 · Am Fest: Terminal<small>Der Laptop oder das Tablet an der Kasse.</small></h1>
+<h2>Start (Übersicht)</h2>
+<p>Der Reiter <b>Start</b> zeigt die Zahlen des Abends (geladen, verbraucht, ausgezahlt, Rest auf Karten), Knöpfe für die häufigsten Aufgaben und eine kurze Liste „Bereit?“. Offene Buchungen auf Geräten oder abgelehnte Buchungen stehen als Hinweis oben.</p>
+<h2>Aufbuchen</h2>
+<div class="schritt"><span class="nr">1</span><div>Reiter <b>Aufbuchen</b>: Betrag eintippen (oder eine Schnelltaste: 5, 10, 20, 50 €).</div></div>
+<div class="schritt"><span class="nr">2</span><div>Die Karte vor die Kamera halten, oder <b>Scannen</b> antippen. Das Ergebnis erscheint sofort mit dem neuen Guthaben.</div></div>
+<h2>Abbuchen</h2>
+<p>Wie am Verkaufsgerät: Betrag oder Artikel antippen, Karte scannen. Trinkgeld und Aufrunden sind in den Einstellungen wählbar.</p>
+<h2>Eine Karte öffnen</h2>
+<p><i>Karten → Alle Karten → Karte antippen</i> zeigt Guthaben, Name und den Verlauf aller Buchungen mit Artikeln. Hier geht:</p>
+<table><tr><th>Aufgabe</th><th>Wie</th></tr><tr><td>Falsche Buchung</td><td><b>zurücknehmen</b> neben der Buchung. Jede Buchung, ohne Zeitlimit. Das Guthaben ist danach wieder da. Eine Rücknahme lässt sich nicht zurücknehmen.</td></tr><tr><td>Karte verloren</td><td><b>Sperren</b>. Die Karte wird überall abgelehnt. Mit <b>Karte ersetzen</b> zieht das Guthaben auf eine neue Karte, die gedruckt wird.</td></tr><tr><td>Karte gefunden</td><td><b>Karte einziehen (Fundkarte)</b>: Das Guthaben wird als Trinkgeld verbucht und auf alle verteilt, die an dem Abend gebucht haben. Die Karte bleibt gültig, steht aber auf 0. Vorher mit dem Gastgeber klären.</td></tr><tr><td>Name ändern</td><td>Namensfeld in der Karte ändern. Der Name steht in Listen und Abrechnung.</td></tr></table>
+<h2>Auszahlung</h2>
+<p>Reiter <b>Auszahlung</b>: Karte scannen, der Rest wird angezeigt, <b>Auszahlen</b> antippen und das Geld übergeben. Die Karte steht danach auf 0. Die Liste zeigt alle Karten mit Restguthaben. Mit „Abend abschließen“ (Seite 6) bleibt das Guthaben bestehen.</p>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 4 von 8</span></div></section>
+
+<section class="seite"><h1>4 · Am Fest: Verkauf, Bestellung, Anzeige<small>Die Geräte der Bedienungen und der Gäste.</small></h1>
+<h2>Verkauf (Handy der Bedienung)</h2>
+<div class="schritt"><span class="nr">1</span><div>Reiter <b>Abbuchen</b>. Entweder <b>Artikel antippen</b> (jedes Antippen zählt hoch, ↶ nimmt den letzten weg, „Leeren“ räumt alles) oder mit <b>123</b> den Betrag eintippen.</div></div>
+<div class="schritt"><span class="nr">2</span><div>Die Karte scannen. Es erscheint, was abgebucht wurde, und was noch auf der Karte ist. Ein Ton und ein Signal bestätigen es.</div></div>
+<div class="schritt"><span class="nr">3</span><div><b>Nur das Guthaben ansehen:</b> Karte scannen, ohne Betrag. Darunter lässt sich „Artikel dieser Karte“ aufklappen.</div></div>
+<div class="schritt"><span class="nr">4</span><div><b>Falsch gebucht:</b> Reiter <b>Abrechnung</b>, bei der Buchung <b>zurücknehmen</b>. Das geht nur für die eigene letzte Buchung und innerhalb von <b>2 Minuten</b>. Danach nur am Terminal.</div></div>
+<div class="schritt"><span class="nr">5</span><div><b>Ohne Verbindung</b> bucht das Gerät bis 20 € je Karte weiter („Offline gebucht“) und überträgt später von selbst. Bei „Unklar – nicht noch einmal buchen“ <b>nichts wiederholen</b>, das Terminal klärt es.</div></div>
+<h2>Bestellung aufnehmen (Handy der Bedienung)</h2>
+<div class="schritt"><span class="nr">1</span><div>Reiter <b>Neu</b>: <b>Tisch oder Bezeichnung</b> eintragen. Die letzten Tische stehen als Knöpfe bereit.</div></div>
+<div class="schritt"><span class="nr">2</span><div><b>Getränke</b> oder <b>Speisen</b> wählen, Artikel antippen. <b>Wunsch</b> für Sonderwünsche, <b>+ Anderes</b> für etwas, das nicht auf der Liste steht.</div></div>
+<div class="schritt"><span class="nr">3</span><div><b>Bestellung senden</b>. Ohne Verbindung wartet sie und geht später von selbst raus, nicht noch einmal bestellen.</div></div>
+<div class="schritt"><span class="nr">4</span><div>Reiter <b>Bestellungen</b>: Stand je Gruppe (neu, in Arbeit, fertig). Ein Ton meldet „fertig“. Dann ausliefern und <b>Serviert ✔</b> antippen. Stornieren geht nur, solange die Küche nicht angefangen hat.</div></div>
+<h2>Bestellanzeige (Tablet an Theke und Küche)</h2>
+<p>Filter oben: <b>Getränke</b> an der Theke, <b>Speisen</b> in der Küche, <b>Alle</b> für beides. Jede Bestellung ist ein Ticket mit Tisch, Nummer, Wartezeit (grün, nach 5 Minuten gelb, nach 10 rot) und Wünschen. Je Gruppe: <b>Anfangen → Fertig → Abgeholt</b>. Mit ↶ einen Schritt zurück. Neue Bestellungen kommen mit Ton.</p>
+<h2>Anzeige für Gäste</h2>
+<p>Der Gast hält die Karte vor die Kamera. Eine kleine Animation läuft etwa 4 Sekunden, dann steht das Guthaben groß da. Sprache oben (DE, TR, EN). Die Karte ist nach 9 Sekunden wieder weg.</p>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 5 von 8</span></div></section>
+
+<section class="seite"><h1>5 · Am Ende<small>Wenn die letzte Bestellung serviert ist.</small></h1>
+<h2>A · Abrechnung</h2>
+<div class="schritt"><span class="nr">1</span><div>Alle Geräte verbinden und einen Moment warten, bis überall „online“ steht und keine Buchung offen ist.</div></div>
+<div class="schritt"><span class="nr">2</span><div><i>Auszahlung</i>: Restbeträge der Gäste auszahlen (Seite 4).</div></div>
+<div class="schritt"><span class="nr">3</span><div><i>Verwaltung → Abrechnung → Auswerten</i> zeigt Umsatz, Trinkgeld, aufgebucht, ausgezahlt, noch auf Karten, je Gerät und je Bediener, dazu <b>Verkauf nach Artikel</b>. Mit <b>Drucken</b> oder <b>Per Mail senden</b> weitergeben.</div></div>
+<div class="schritt"><span class="nr">4</span><div><b>Zusammenfassung für den Gastgeber</b> druckt je Karte geladen, verbraucht, ausgezahlt, Rest, darüber die Summen und den Verbrauch nach Artikel. <b>als Tabelle (CSV)</b> speichert dieselben Zahlen für Excel.</div></div>
+<div class="box"><p>Es gilt immer: <b>Geladen = Verbraucht + Ausgezahlt + Eingezogen + Rest.</b> Stimmt das nicht, nach offenen Buchungen auf den Geräten suchen (Start zeigt sie an).</p></div>
+<h2>B · Wie geht es weiter?</h2>
+<table><tr><th>Situation</th><th>Was tun</th></tr><tr><td><b>Zweiter Abend mit denselben Karten</b></td><td><i>Einstellungen → Abend abschließen</i>. Zur Bestätigung <b>ABEND ABSCHLIESSEN</b> eintippen, dann das <b>Administratorwort</b>. Die Abrechnung beginnt neu, <b>Karten und Guthaben bleiben</b> (auch Minusstände). Vorher lässt sich die Abrechnung drucken oder mailen. Bestellungen sind danach leer, die Artikel bleiben.</td></tr><tr><td><b>Alles vorbei</b></td><td><i>Einstellungen → Betrieb auf Null setzen</i> (Administratorwort). Löscht Karten und Buchungen auf <b>allen Geräten</b>. Vorher legt die Ablage ein Archiv an. Optional beginnen die Kartennummern wieder bei 1.</td></tr></table>
+<h2>C · Sichern</h2>
+<div class="schritt"><span class="nr">1</span><div>Am Ende des Abends den Ordner <b>daten</b> auf dem Laptop auf einen <b>USB-Stick</b> kopieren (enthält den Bestand und die automatischen Sicherungen). Den Stick getrennt vom Laptop aufbewahren.</div></div>
+<div class="schritt"><span class="nr">2</span><div><i>Verwaltung → Technik → Sicherungen</i> zeigt die Sicherungen der Ablage. Die Ablage legt alle 20 Minuten bei Änderungen eine an, die letzten zwölf bleiben.</div></div>
+<div class="box rot"><p><b>Nicht tun:</b> Das Programmfenster auf dem Laptop schließen, solange noch gebucht oder bestellt wird. Danach arbeiten die Geräte offline weiter, aber die Anzeige und die Bestellung stehen.</p></div>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 6 von 8</span></div></section>
+
+<section class="seite"><h1>6 · Wenn etwas klemmt</h1>
+<table><tr><th>Du siehst</th><th>Das hilft</th></tr><tr><td>Gerät zeigt „ohne Verbindung“</td><td>Im richtigen WLAN? Läuft der Laptop und das Programmfenster? Adresse im Browser öffnen: kommt eine Infoseite, Seite im Gerät neu laden. Wenn nicht, Router und Laptop prüfen.</td></tr><tr><td>Terminal: „Das Zugangswort stimmt nicht“</td><td>Terminal-Wort neu eintippen (Einstellungen → Technik → Ablage). Groß- und Kleinschreibung beachten. Das Wort steht im Programmfenster und in <b>config.json</b>.</td></tr><tr><td>„Der Gerätebuchstabe … ist schon vergeben“</td><td>Meist löst das Gerät das selbst. Bleibt der Fehler: Einstellungen → Technik → Gerätezeichen anderen Buchstaben wählen, oder das alte Gerät am Terminal unter <i>Verwaltung → Technik → Gerät aus der Liste entfernen</i> löschen (Adminwort).</td></tr><tr><td>Ein Handy ist kaputt</td><td>Ersatzgerät einrichten (Seite 2). Gebuchtes bleibt in der Ablage. Buchungen, die das alte Gerät nicht mehr übertragen konnte, stehen nur dort.</td></tr><tr><td>Karte wird nicht gelesen</td><td>Licht an, Karte gerade halten, nicht knicken oder spiegeln. Die Nummer samt Prüfnummer (zum Beispiel T0042 und K7Q2) eintippen.</td></tr><tr><td>Zertifikatswarnung kommt wieder</td><td>Nochmal <i>Erweitert → Weiter</i>. Ändert sich die Adresse des Laptops, die neue Adresse im Gerät öffnen.</td></tr><tr><td>Kein Ton bei Bestellung oder Fertig</td><td>Glocke oben an? Lautstärke prüfen. Einmal auf die Seite tippen, der Browser schaltet den Ton erst nach einer Berührung frei.</td></tr><tr><td>Buchungen fehlen oder sind doppelt</td><td>Nicht erneut buchen. Am Terminal die Karte öffnen und den Verlauf ansehen. <i>Verwaltung → Auswerten</i> zeigt Auffälligkeiten.</td></tr><tr><td>Laptop abgestürzt</td><td>Programm neu starten. Die Daten sind im Ordner <b>daten</b>. Die Geräte verbinden sich selbst wieder. Wartende Bestellungen und Buchungen bleiben auf den Geräten.</td></tr><tr><td>Laptop tot</td><td>Ordner <b>daten</b> und <b>config.json</b> auf einen anderen Rechner kopieren, das Programm starten, die neue Adresse in den Geräten öffnen. Oder: <i>Verwaltung → Technik → Sicherungen</i> einspielen (Adminwort).</td></tr><tr><td>Gar nichts geht</td><td>Papierliste und Zettel benutzen, später nachbuchen (Notfallplan).</td></tr></table>
+<div class="box rot"><p><b>Wichtig:</b> Das Administratorwort nur selbst eintippen und niemandem verraten. Mit ihm lassen sich Geräte entfernen, Abende abschließen und alle Karten löschen.</p></div>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 7 von 8</span></div></section>
+
+<section class="seite"><h1>7 · Betreuung<small>Für die Person, die das System aufbaut und pflegt.</small></h1>
+<h2>Update einspielen (ohne Internet)</h2>
+<div class="schritt"><span class="nr">1</span><div>Das neue ZIP auf den Laptop bringen (USB-Stick).</div></div>
+<div class="schritt"><span class="nr">2</span><div>Im Ordner der Ablage <b>ablage-server.mjs, ablage.gs</b> und den Ordner <b>app</b> ersetzen. <b>config.json</b> und den Ordner <b>daten</b> nicht anfassen.</div></div>
+<div class="schritt"><span class="nr">3</span><div>Programm beenden (Strg+C) und neu starten. Auf den Geräten die Seite neu laden: Die Version steht oben im Terminal und Verkaufsgerät und unten links bei der Anzeige.</div></div>
+<p>Nicht mitten im Fest aktualisieren. Ablage und Apps immer zusammen ersetzen.</p>
+<h2>Wörter und Rechte ändern (config.json)</h2>
+<p>Die Datei <b>config.json</b> neben dem Programm lässt sich mit einem Texteditor öffnen. Nach dem Ändern das Programm neu starten und das Wort auf dem Terminal neu eintragen.</p>
+<table><tr><th>Eintrag</th><th>Bedeutung</th></tr><tr><td><span style="font-family:monospace">wort_kasse</span>, <span style="font-family:monospace">wort_admin</span></td><td>Terminal-Wort und Administratorwort. Beliebig änderbar.</td></tr><tr><td><span style="font-family:monospace">offene_rollen</span></td><td>Aufgaben ohne Wort: verkauf, anzeige, order, kueche. Wird eine Aufgabe entfernt, braucht sie ein Wort (<span style="font-family:monospace">wort_verkauf</span> usw. eintragen). Dann beim Gerät das Wort eintragen.</td></tr><tr><td><span style="font-family:monospace">smtp</span>, <span style="font-family:monospace">bericht_an</span></td><td>Mailserver und Empfänger für die Abrechnung per Mail. Ohne sie landet die Abrechnung im Ordner daten/abrechnungen.</td></tr><tr><td><span style="font-family:monospace">konstanten</span></td><td>Feineinstellungen wie OFFLINE_LIMIT (Standard 2000 Cent) und MAX_GERAETE (Standard 6).</td></tr></table>
+<h2>Google statt Laptop</h2>
+<p>Die Ablage kann auch in Google laufen (Adresse endet auf <b>/exec</b>). Dort braucht jede Aufgabe ein Wort, und Updates laufen über das Internet. Einrichtung und Veröffentlichung stehen in <i>docs/EINRICHTUNG-V2.md</i>.</p>
+<h2>Zugangsdaten (ausfüllen, sicher aufbewahren)</h2>
+<table class="z"><tr><th style="width:62mm">Was</th><th>Eintrag</th></tr>
+<tr><td>Name des WLAN</td><td></td></tr><tr><td>WLAN-Passwort</td><td></td></tr><tr><td>Adresse der Ablage (https://…:8443/)</td><td></td></tr>
+<tr><td>Terminal-Wort</td><td></td></tr><tr><td>Administratorwort</td><td></td></tr><tr><td>Ordner mit den Daten (Laptop)</td><td></td></tr><tr><td>Ansprechperson und Telefon</td><td></td></tr></table>
+<div class="fuss"><span>Guthabenkasse · Anleitung</span><span>Seite 8 von 8</span></div></section></body></html>

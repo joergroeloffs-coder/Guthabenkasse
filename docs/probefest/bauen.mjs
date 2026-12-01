@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;margin-top:1mm;font-size:9.3pt}th{back
 </style></head><body>
 <section class="seite"><h1>Probefest-Plan Guthabenkasse<small>Zum Abhaken. Gedacht für ein Fest mit etwa 150 Karten und zwei Bedienungen. Auch als Probelauf zu Hause möglich (siehe Seite 3).</small></h1>
 <h2>A · Eine Woche vorher</h2>${pk([
- 'Ablage prüfen: Adresse im Browser öffnen, die Infoseite mit der Skriptfassung erscheint. Zugangswörter notiert und sicher aufbewahrt.',
+ 'Ablage prüfen: Adresse im Browser öffnen, die Infoseite mit der Skriptfassung erscheint. Terminal-Wort und Administratorwort notiert und sicher aufbewahrt.',
  'Geräte festlegen: <b>1 Terminal, 2 Verkauf, 1 Anzeige</b>, dazu 1 Ersatzgerät. Alle laden und mit der Startseite einrichten.',
  'Alle Geräte neu laden, Version prüfen (gleiche Nummer auf allen).',
  'Karten drucken: Anzahl der Gäste plus etwa <b>10 Reserve</b>. Ein Druckprobe-Blatt zuerst, Schneide- und Scan-Probe.',
@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;margin-top:1mm;font-size:9.3pt}th{back
  'Notfallplan und Papierliste ausdrucken (je 1 Stück je Gerät und am Terminal).',
  'Powerbanks, Kabel, Ersatznetzteil, Stativ oder Ständer für die Anzeige, Stifte für die Papierliste.',
  'Wenn ein eigener Router genutzt wird: Probe mit allen Geräten, auch im Saal, nicht nur im Büro.',
- 'Falls Bestellung genutzt wird: Artikelliste mit Gruppen (Getränk/Speise) am Terminal gepflegt, ein Handy je Bedienung und ein Tablet für Theke/Küche eingerichtet (Seite 1 der Betreuungsanleitung).'])}
+ 'Falls Bestellung genutzt wird: Artikelliste mit Gruppen (Getränk/Speise) am Terminal gepflegt, ein Handy je Bedienung und ein Tablet für Theke/Küche eingerichtet (Anleitung, Kapitel 1).'])}
 <h2>B · Aufbau, 1–2 Stunden vorher</h2>${pk([
  'Router und Ablage laufen, alle Geräte zeigen „Online“ und sind in der Geräteliste sichtbar.',
  'Kamera-Probe <b>im abgedunkelten Saal</b>: mit „Licht“ und ohne. Wo steht die Anzeige so, dass sie niemand blendet?',

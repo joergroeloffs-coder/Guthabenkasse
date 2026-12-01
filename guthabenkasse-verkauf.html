@@ -1084,7 +1084,7 @@ function qrSvg(text){
 /* Die Nummer steht oben in der Kopfzeile und ist dazu da, zwei Geräte
    nebeneinanderlegen zu können. Bei jeder Änderung, die man merkt,
    weiterdrehen. */
-var VERSION = "3.0.1";
+var VERSION = "3.1.0";
 
 /* ============================== Daten ==============================
 
@@ -4413,7 +4413,10 @@ function geraetInfo() {
 function nachZeit(ms) {
   return new Promise(function (_, nein) { setTimeout(function () { nein(new Error("Zeitüberschreitung")); }, ms); });
 }
-wolkeBereit = function () { return !!(db.ablage && db.ablage.adresse && db.ablage.wort); };
+/* Das Verkaufsgerät kommt bei einer Ablage mit offenen Rollen ohne Zugangswort aus: es nennt nur seine Aufgabe */
+wolkeBereit = function () { return !!(db.ablage && db.ablage.adresse && (db.ablage.wort || MODUS === "verkauf")); };
+var _wolkeRufen = wolkeRufen;
+wolkeRufen = function (q) { if (MODUS === "verkauf" && q && !q.rolle) q.rolle = "verkauf"; return _wolkeRufen(q); };
 
 function syncJetzt(ms) {
   sync.kette = sync.kette.then(function () { return syncSchleife(ms); }, function () { return syncSchleife(ms); });
@@ -4440,6 +4443,10 @@ function syncEinmal(ms) {
      Wartezeit doch noch, wird sie trotzdem verbucht (die Kennungen machen das gefahrlos). */
   var arbeit = wolkeRufen(req).then(function (a) {
     sync.laeuft = false; sync.online = true;
+    if (a.fehler && a.geraetKonflikt && gerateZeichenWechseln()) {
+      sync.serverFehler = ""; setTimeout(function () { syncJetzt(10000); }, 300);
+      return { fehler: "Gerätezeichen gewechselt", ergebnisse: {} };
+    }
     if (a.fehler) {
       sync.serverFehler = a.fehler; zeichneStatus();
       return { fehler: a.fehler, server: true, ergebnisse: {} };
@@ -4467,6 +4474,17 @@ function syncEinmal(ms) {
     }, ms || 15000);
   });
   return Promise.race([arbeit, frist]);
+}
+
+/* Das Gerätezeichen ist schon an ein anderes Gerät vergeben: solange dieses Gerät noch nichts gebucht und keine Karten gedruckt hat, wählt es selbst das nächste freie */
+function gerateZeichenWechseln() {
+  var z = db.geraet || "A";
+  if (db.buchungen.some(function (b) { return b.geraet === z; }) || Object.keys(db.karten || {}).some(function (nr) { return nr.charAt(0) === z; })) return false;
+  var folge = "VWXYZUSRPNMLKJHGFEDCBA", i = folge.indexOf(z), neu = folge.charAt((i + 1) % folge.length);
+  if (i < 0) neu = "V";
+  db.geraet = neu; db.kette = db.kette || {}; sichern(); melden("Gerätezeichen automatisch auf " + neu + " gestellt");
+  var f = document.getElementById("geraet"); if (f) f.value = neu;
+  return true;
 }
 
 /* Nach einem neuen Fest: nichts Altes auf Karten und Formularen */
@@ -4557,7 +4575,7 @@ wolkeSagen = function () { zeichneWolke(); };
 function statusText() {
   var n = ausstehende().length;
   if (!wolkeBereit()) return "Keine Ablage eingetragen.";
-  if (sync.serverFehler) return "Die Ablage lehnt ab: " + sync.serverFehler + (/Gerätebuchstabe/.test(sync.serverFehler) ? " – Lösung: unter Optionen einen anderen Buchstaben wählen, oder das alte Gerät im Terminal unter Verwaltung entfernen." : "");
+  if (sync.serverFehler) return "Die Ablage lehnt ab: " + sync.serverFehler + (/Gerätebuchstabe/.test(sync.serverFehler) ? " – Lösung: unter Einstellungen → Technik → Gerätezeichen einen anderen Buchstaben wählen, oder das alte Gerät im Terminal unter Verwaltung → Technik entfernen." : "");
   var z = db.letzterAbgleich ? "Letzter Abgleich " + uhrzeit(db.letzterAbgleich) + " Uhr" : "Noch nicht abgeglichen";
   if (sync.online === false) return "Keine Verbindung · " + z + (n ? " · " + n + " Buchung(en) warten" : "");
   return z + (n ? " · " + n + " noch nicht übertragen" : " · alles übertragen");
@@ -4770,7 +4788,7 @@ buche = function (tab, roh) {
     klingen("nein"); return;
   }
   if (MODUS === "verkauf" && !wolkeBereit()) {
-    urteil(tab, "b-nein", "Keine Ablage", "Dieses Gerät braucht die Verbindung zur Ablage. Einstellungen → Ablage.");
+    urteil(tab, "b-nein", "Keine Ablage", "Dieses Gerät braucht die Verbindung zur Ablage. Einstellungen → Technik → Ablage.");
     klingen("nein"); return;
   }
   var feldId = tab === "ab" ? "abBetrag" : "aufBetrag";
@@ -5025,16 +5043,17 @@ var _reiterZeigen = reiterZeigen;
 reiterZeigen = function (name) {
   if (MODUS === "terminal" && (name === "karten" || name === "verwaltung" || name === "einstellungen") && !pinPruefen()) return;
   _reiterZeigen(name);
-  ["verwaltung", "meine", "auszahlung"].forEach(function (r) {
+  ["verwaltung", "meine", "auszahlung", "uebersicht"].forEach(function (r) {
     var e = document.getElementById("reiter-" + r); if (e) e.classList.toggle("hide", r !== name);
   });
   if (name === "verwaltung") zeichneVerwaltung();
+  if (name === "uebersicht") zeichneUebersicht();
   if (name === "meine") zeichneMeine();
   if (name === "auszahlung") zeichneAuszahlung();
 };
 rolleAnwenden = function () {
   var zeigen = MODUS === "verkauf" ? { ab: true, meine: true, einstellungen: true }
-                                   : { auf: true, ab: true, auszahlung: true, karten: true, verwaltung: true, einstellungen: true };
+                                   : { uebersicht: true, auf: true, ab: true, auszahlung: true, karten: true, verwaltung: true, einstellungen: true };
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("hide", !zeigen[b.getAttribute("data-reiter")]); });
   var jetzt = document.querySelector('nav button[aria-current="true"]');
   var name = jetzt && jetzt.getAttribute("data-reiter");
@@ -5165,7 +5184,13 @@ function zeichneVerwaltung() {
   var b = verwaltungStand.bericht;
   var geh = b ? berichtHtmlV2(b) : '<p class="muted">„Auswerten“ holt die aktuellen Zahlen aus der Ablage.</p>';
   var abg = db.abgelehnt.filter(function (x) { return !x.gesehen; });
-  e.innerHTML =
+  e.innerHTML =     '<div class="karte"><div class="titel"><h2>Abrechnung</h2></div><div class="inhalt">' +
+      '<div class="reihe umbruch"><button class="knopf voll" id="vAuswerten">Auswerten</button><button class="knopf" id="vAbschlussDruck">Drucken</button><button class="knopf" id="vAbschlussMail">Per Mail senden</button></div>' +
+      '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf" id="vGastgeber">Zusammenfassung für den Gastgeber</button><button class="knopf" id="vGastgeberCsv">als Tabelle (CSV)</button></div>' +
+      '<div id="vBericht" style="margin-top:12px">' + geh + '</div></div></div>' +
+
+    (MODUS === "terminal" ? artikelBearbeitenHtml() : '') +
+    '<details class="mehr" id="technikVerw"' + (verwaltungStand.technikOffen ? ' open' : '') + ' style="margin:14px 0"><summary>Technik: Geräte, Abgleich, Sicherungen, Erweitert</summary>' +
     '<div class="karte"><div class="titel"><h2>Abgleich und Geräte</h2></div><div class="inhalt">' +
       '<p id="statusZeile" class="muted" style="margin-top:0">' + esc(statusText()) + '</p>' + geraeteTabelle() +
       (abg.length ? '<div class="hinweis" style="margin-top:10px">Von der Ablage abgelehnt:<br>' + abg.map(function (x) { return esc(zeitpunkt(x.zeit) + " · " + x.karte + " · " + euro(x.cent) + " · " + x.grund); }).join("<br>") + '<br><button class="knopf klein" data-gesehen="1">Gelesen</button></div>' : '') +
@@ -5173,12 +5198,6 @@ function zeichneVerwaltung() {
       '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf voll" id="vJetzt">Jetzt abgleichen</button><button class="knopf" id="vPruefen">Verbindung prüfen</button></div>' +
       '<div id="vMeldung" class="muted" style="margin-top:8px">' + esc(verwaltungStand.meldung) + '</div></div></div>' +
 
-    '<div class="karte"><div class="titel"><h2>Abrechnung</h2></div><div class="inhalt">' +
-      '<div class="reihe umbruch"><button class="knopf voll" id="vAuswerten">Auswerten</button><button class="knopf" id="vAbschlussDruck">Drucken</button><button class="knopf" id="vAbschlussMail">Per Mail senden</button></div>' +
-      '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf" id="vGastgeber">Zusammenfassung für den Gastgeber</button><button class="knopf" id="vGastgeberCsv">als Tabelle (CSV)</button></div>' +
-      '<div id="vBericht" style="margin-top:12px">' + geh + '</div></div></div>' +
-
-    (MODUS === "terminal" ? artikelBearbeitenHtml() : '') +
     '<div class="karte"><div class="titel"><h2>Sicherungen</h2></div><div class="inhalt">' +
       '<div class="reihe umbruch"><button class="knopf voll" id="sNeu">Sicherung der Ablage jetzt</button><button class="knopf" id="sListe">Liste laden</button><button class="knopf" id="sLokal">Datei auf dieses Gerät speichern</button></div>' +
       '<div id="sListeKasten" style="margin-top:10px">' + sicherungsListeHtml() + '</div>' +
@@ -5197,10 +5216,11 @@ function zeichneVerwaltung() {
       '<div class="reihe umbruch" style="align-items:flex-end"><label class="feld" style="width:180px"><span>Offline-Limit je Karte und Gerät €</span><input id="eOffline" class="mono" inputmode="decimal" value="' + eur((db.einst && db.einst.offlineLimit) || 2000).replace(/\.(?=\d{3})/g, "") + '"></label><button class="knopf" id="eSpeichern">Speichern</button></div>' +
       '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf" id="gEntfernen">Gerät aus der Liste entfernen</button><button class="knopf" id="vNeuLaden">Karten und Stand neu von der Ablage laden</button></div>' +
       '<p class="muted">„Neu laden“ verwirft wartende Kartenänderungen dieses Geräts und holt Karten und Buchungen frisch aus der Ablage. Noch nicht übertragene Buchungen bleiben erhalten.</p>' +
-    '</div></div>';
+    '</div></div></details>';
   zeichneEinstellungen(); artikelTextFuellen();
 }
 
+document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "technikVerw") verwaltungStand.technikOffen = e.target.open; }, true);
 function geldFeld(id) { var c = centAus(document.getElementById(id).value); return isNaN(c) ? null : c; }
 
 function berichtHtmlV2(b) {
@@ -5218,6 +5238,37 @@ function berichtHtmlV2(b) {
     '<div class="feldTitel" style="margin-top:10px">Je Bediener</div><table class="tab">' + b.proBedienung.map(function (g) { return '<tr><td>' + esc(g.name) + '</td><td class="n">' + eur(g.abgebucht) + '</td><td class="n">TG ' + eur(g.trinkgeld) + '</td></tr>'; }).join("") + '</table>' +
     '<p class="muted">Stand ' + esc(zeitpunkt(Date.parse(b.zeit))) + '</p>';
 }
+/* ======================= Terminal: Start (Übersicht) ======================= */
+function zeichneUebersicht() {
+  var e = document.getElementById("uebersichtInhalt"); if (!e) return;
+  var d = gastgeberDaten(), t = d.summe, a = db.anlass || {}, liste = db.geraeteListe || [];
+  var kartenZahl = Object.keys(db.karten || {}).filter(function (nr) { return !istGeloescht(nr); }).length;
+  var geraeteOnline = liste.filter(function (g) { return g.id === db.geraet ? sync.online === true : g.online; }).length;
+  var offene = liste.reduce(function (s, g) { return s + (g.id === db.geraet ? ausstehende().length : (g.ausstehend || 0)); }, 0) || (liste.length ? 0 : ausstehende().length);
+  var abgelehnt = db.abgelehnt.filter(function (x) { return !x.gesehen; }).length;
+  var punkt = function (ok, text, ziel, knopf) { return '<div class="zeile"><span style="width:22px;font-weight:700;color:' + (ok ? 'var(--watt)' : 'var(--messing)') + '">' + (ok ? '✓' : '○') + '</span><span class="grow">' + text + '</span>' + (!ok && ziel ? '<button class="knopf klein" data-gehe="' + ziel + '">' + knopf + '</button>' : '') + '</div>'; };
+  var gross = function (ziel, text, sub) { return '<button class="knopf" data-gehe="' + ziel + '" style="display:block;height:auto;white-space:normal;line-height:1.25;padding:16px 12px;text-align:left"><b style="display:block;font-size:17px">' + text + '</b><span style="display:block;font-weight:400;font-size:13px;margin-top:2px">' + sub + '</span></button>'; };
+  e.innerHTML =
+    '<div class="karte"><div class="titel"><h2>' + esc([a.name, a.verein].filter(Boolean).join(" · ") || "Guthabenkasse") + '</h2></div><div class="inhalt">' +
+      '<div class="zahlen" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div><b>' + eur(t.eingang) + '</b><span>geladen</span></div><div><b>' + eur(t.verbrauch) + '</b><span>verbraucht</span></div><div><b>' + eur(t.ausg + t.fund) + '</b><span>ausgezahlt</span></div><div><b>' + eur(t.rest) + '</b><span>Rest auf Karten</span></div></div>' +
+      (t.minus ? '<p class="muted" style="margin:8px 0 0">Offen (Minus): ' + eur(t.minus) + '</p>' : '') +
+      (offene || abgelehnt ? '<p class="hinweis" style="margin:10px 0 0">' + (offene ? offene + ' Buchung(en) auf Geräten noch nicht in der Ablage. ' : '') + (abgelehnt ? abgelehnt + ' Buchung(en) wurden abgelehnt (Verwaltung → Technik).' : '') + '</p>' : '') + '</div></div>' +
+    '<div class="karte"><div class="titel"><h2>Was jetzt?</h2></div><div class="inhalt">' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">' +
+        gross("auf", "Aufbuchen", "Guthaben laden") + gross("ab", "Abbuchen", "Karte belasten") + gross("auszahlung", "Auszahlung", "Rest zurückgeben") + gross("karten", "Karten", "anlegen und drucken") + gross("verwaltung", "Abrechnung", "Zahlen und Zusammenfassung") +
+        '<button class="knopf hell" id="btnAbendStart" style="display:block;height:auto;white-space:normal;line-height:1.25;padding:16px 12px;text-align:left"><b style="display:block;font-size:17px">Abend abschließen</b><span style="display:block;font-weight:400;font-size:13px;margin-top:2px">Guthaben bleibt</span></button></div></div></div>' +
+    '<div class="karte"><div class="titel"><h2>Bereit?</h2></div><div class="inhalt">' +
+      punkt(sync.online === true, "Mit der Ablage verbunden", "einstellungen", "Einrichten") +
+      punkt(!!(a.name || a.verein), "Anlass eingetragen (steht auf den Karten)", "einstellungen", "Eintragen") +
+      punkt(kartenZahl > 0, "Karten angelegt (" + kartenZahl + ")", "karten", "Anlegen") +
+      punkt(artikelListe().length > 0, "Artikel und Preise gepflegt (freiwillig, für Tasten und Bestellung)", "verwaltung", "Pflegen") +
+      punkt(liste.length >= 2, "Weitere Geräte verbunden (" + Math.max(0, geraeteOnline) + " von " + liste.length + " online)", "", "") + '</div></div>';
+}
+document.addEventListener("click", function (e) {
+  var t = e.target && e.target.closest ? e.target.closest("[data-gehe]") : null; if (!t) { var b = e.target && e.target.closest ? e.target.closest("#btnAbendStart") : null; if (b) abendAbschliessen(); return; }
+  reiterZeigen(t.getAttribute("data-gehe"));
+});
+
 /* ======================= Artikel-Tasten ======================= */
 var wk = [], artikelZiffern = false;
 function artikelListe() { return (db.einst && db.einst.artikel) || []; }
@@ -5794,7 +5845,28 @@ gaesteLaden = function (datei) {
 };
 
 /* ======================= Start ======================= */
+/* Optionen: Technisches (Gerätezeichen, Ablage, Fassung) wandert in einen eingeklappten Bereich */
+function optionenAufraeumen() {
+  var sec = document.getElementById("reiter-einstellungen"); if (!sec || document.getElementById("technikOpt")) return;
+  var karten = Array.prototype.slice.call(sec.querySelectorAll(".karte"));
+  var finde = function (t) { return karten.filter(function (k) { var h = k.querySelector("h2"); return h && h.textContent.trim() === t; })[0]; };
+  var det = document.createElement("details"); det.className = "mehr"; det.id = "technikOpt"; det.style.margin = "14px 0";
+  det.innerHTML = "<summary>Technik: Gerätezeichen, Ablage, Fassung</summary>";
+  var gz = document.getElementById("geraet"), reihe = gz && gz.closest(".reihe");
+  if (reihe) {
+    var k = document.createElement("div"); k.className = "karte"; k.innerHTML = '<div class="titel"><h2>Gerätezeichen</h2></div><div class="inhalt"></div>';
+    k.querySelector(".inhalt").appendChild(reihe); det.appendChild(k);
+  }
+  ["Ablage", "Fassung"].forEach(function (t) { var c = finde(t); if (c) det.appendChild(c); });
+  var ziel = finde("Sicherung und Neubeginn"); if (ziel && ziel.parentNode) ziel.parentNode.insertBefore(det, ziel.nextSibling); else sec.appendChild(det);
+}
 function v2Start() {
+  try { optionenAufraeumen(); } catch (e) {}
+  try { if (MODUS === "terminal" && !db.buchungen.length && !Object.keys(db.karten || {}).length) setTimeout(function () { reiterZeigen("uebersicht"); }, 0); } catch (e) {}
+  /* Frisches Gerät: Terminal "T", Verkauf "V" (statt eines Zufallsbuchstabens); bei Doppelung wechselt es selbst */
+  try {
+    if (!db.geraetFestgelegt && !db.buchungen.length && !Object.keys(db.karten || {}).length) { db.geraet = MODUS === "terminal" ? "T" : "V"; db.geraetFestgelegt = true; sichern(); try { zeichneAlles(); } catch (e2) {} var gf = document.getElementById("geraet"); if (gf) gf.value = db.geraet; }
+  } catch (e) {}
   /* Wird die Seite von der lokalen Ablage ausgeliefert, steht deren Adresse schon bereit */
   try {
     if (window.GK_ABLAGE && !(db.ablage && db.ablage.adresse)) {
@@ -5855,7 +5927,7 @@ function v2Start() {
 
 /* Fassung und Status in der Kopfzeile */
 var _zeichneAlles = zeichneAlles;
-zeichneAlles = function () { _zeichneAlles(); zeichneStatus(); artikelZeichnen(); if (MODUS === "terminal" && aktiverReiter === "auszahlung") zeichneAuszahlung(); if (MODUS === "verkauf" && aktiverReiter === "meine") zeichneMeine(); };
+zeichneAlles = function () { _zeichneAlles(); zeichneStatus(); artikelZeichnen(); if (MODUS === "terminal" && aktiverReiter === "auszahlung") zeichneAuszahlung(); if (MODUS === "terminal" && aktiverReiter === "uebersicht") zeichneUebersicht(); if (MODUS === "verkauf" && aktiverReiter === "meine") zeichneMeine(); };
 
 
 start();

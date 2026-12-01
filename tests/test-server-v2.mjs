@@ -46,7 +46,7 @@ r=V.sync('vk',[V.buche('A0001',-100,'ab',{kc:'K7Q2'})]); t('gesperrte karte',Obj
 r=T.sync('ka',[T.buche('A0100',1000,'auf')]); t('altkarte auf',Object.values(r.ergebnisse)[0].st==='ok');
 r=V.sync('vk',[V.buche('A0100',-200,'ab')]); t('altkarte ab',Object.values(r.ergebnisse)[0].st==='ok');
 // Geräte max 3
-const X=dev(s,'X','kx'); r=X.sync('vk',[]); t('viertes gerät',!!r.fehler&&r.geraeteLimit);
+let lim=null; for(const [i,id] of ['X','Y','Z','Q'].entries()){ const D=dev(s,id,'k'+id); const rr=D.sync('vk',[]); if(rr.fehler&&rr.geraeteLimit) lim=i; } t('siebtes gerät wird abgelehnt (Grenze 6)',lim===3,String(lim));
 const T2=dev(s,'T','andere'); r=T2.sync('ka',[]); t('gleicher buchstabe',!!r.fehler&&r.geraetKonflikt);
 // Verkauf: Bericht nur eigene, Kasse: vollständig
 r=s.post('vk',{aktion:'bericht',geraet:{id:'V'}}); t('meine abrechnung',r.ok&&r.geraet==='V'&&r.bericht===undefined);
@@ -236,6 +236,25 @@ r=s.post('ad',{aktion:'neubeginn'}); t('neubeginn admin',r.ok);
   r=bs('or',{was:'liste',cursor:99,epoche:ep}); t('Nach Abend abschließen: leer, Reset gemeldet',r.reset===true&&r.bestellungen.length===0);
   r=bs('or',{was:'neu',id:'o-test-9',tisch:'Tisch 1',pos:[{n:'Bier',a:1,g:'G'}]}); t('Neuer Abend: Nummer beginnt von vorn',r.ok&&r.bestellung.nr===1);
   t('Artikelliste bleibt',bs('or',{was:'liste',cursor:0}).artikel.length===2);
-  t('Infoseite nennt die neuen Wörter',/Bestellung aufnehmen: ja/.test(s9.sb.doGet().text)&&/Bestellanzeige/.test(s9.sb.doGet().text)&&/2\.3/.test(s9.sb.doGet().text));
+  t('Infoseite nennt die neuen Wörter',/Bestellung aufnehmen: ja/.test(s9.sb.doGet().text)&&/Bestellanzeige/.test(s9.sb.doGet().text)&&/Skriptfassung 2\.\d/.test(s9.sb.doGet().text));
+}
+// Offene Rollen (ohne Zugangswort)
+{ const so=server2({offen:['verkauf','anzeige','order','kueche']}); const o=(o)=>so.post('',o);
+  so.post('ka',{aktion:'karten',was:'anlegen',karten:[{nr:'A0001',code:'K7Q2'}]});
+  const T=dev(so,'T','kt','Anna'); T.sync('ka',[T.buche('A0001',2000,'auf',{kc:'K7Q2'})]);
+  t('Offen: ohne Wort und ohne Aufgabe: abgewiesen',!!o({aktion:'holen'}).fehler);
+  t('Offen: Kasse bleibt geschützt (Anspruch zählt nicht)',!!o({aktion:'holen',rolle:'kasse'}).fehler&&!!o({aktion:'holen',rolle:'admin'}).fehler);
+  const V=dev(so,'V','kv','Ben');
+  let r=so.post('',{aktion:'sync',rolle:'verkauf',geraet:V.g(),neu:[V.buche('A0001',-300,'ab',{kc:'K7Q2'})],cursor:0,kv:0}); t('Offen: Verkauf bucht ohne Wort',r.ok&&Object.values(r.ergebnisse)[0].st==='ok'&&r.rolle==='verkauf',JSON.stringify(r).slice(0,200));
+  r=so.post('',{aktion:'sync',rolle:'verkauf',geraet:V.g(),neu:[V.buche('A0001',500,'auf')],cursor:0,kv:0}); t('Offen: Verkauf darf trotzdem nicht aufbuchen',Object.values(r.ergebnisse)[0].code==='recht');
+  t('Offen: Verkauf darf keine Karten anlegen',!!so.post('',{aktion:'karten',was:'anlegen',rolle:'verkauf',karten:[]}).verweigert);
+  t('Offen: Anzeige fragt Bestand ohne Wort',so.post('',{aktion:'bestand',rolle:'anzeige',karte:'GK-A0001-K7Q2'}).cent===1700);
+  t('Offen: Anzeige darf sonst nichts',!!so.post('',{aktion:'holen',rolle:'anzeige'}).verweigert);
+  t('Offen: Bestellung aufnehmen ohne Wort',so.post('',{aktion:'bestellung',rolle:'order',was:'neu',id:'o-offen-1',tisch:'1',pos:[{n:'Bier',a:1,g:'G'}]}).ok);
+  t('Offen: Bestellanzeige ohne Wort setzt Status, kann nicht aufnehmen',so.post('',{aktion:'bestellung',rolle:'kueche',was:'status',id:'o-offen-1',gruppe:'G',status:'arbeit'}).ok&&!!so.post('',{aktion:'bestellung',rolle:'kueche',was:'neu',id:'o-offen-2',tisch:'1',pos:[{n:'Bier',a:1,g:'G'}]}).verweigert);
+  t('Offen: Bestellgerät darf nichts anderes',!!so.post('',{aktion:'holen',rolle:'order'}).verweigert);
+  t('Offen: Terminal mit Wort geht weiter',so.post('ka',{aktion:'holen'}).ok);
+  t('Infoseite sagt „offen“',/Verkauf:\s+offen/.test(so.sb.doGet().text)&&/Skriptfassung 2\.4/.test(so.sb.doGet().text));
+  const sg=server2(); t('Geschlossen (Standard): Anspruch allein reicht nicht',!!sg.post('',{aktion:'holen',rolle:'verkauf'}).fehler);
 }
 console.log(ok+' ok, '+bad+' Fehler');

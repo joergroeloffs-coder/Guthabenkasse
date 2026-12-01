@@ -1,0 +1,24 @@
+// Lokale Ablage mit Standardeinstellungen: nur Terminal und Administrator haben ein Wort
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os'; import { join } from 'node:path';
+let ok = 0, bad = 0; const t = (n, c, extra = '') => { if (c) ok++; else { bad++; console.log('FAIL', n, extra); } };
+const ORDNER = mkdtempSync(join(process.env.GK_TESTTMP || tmpdir(), 'gk-offen-')); const HTTP = 18090;
+writeFileSync(join(ORDNER, 'config.json'), JSON.stringify({ port_http: HTTP, https: false }));
+const proc = spawn('node', ['/home/user/guthabenkasse/lokal/ablage-server.mjs', '--config', join(ORDNER, 'config.json')], { stdio: ['ignore', 'pipe', 'pipe'] });
+const aus = await new Promise((ok2, nein) => { let a = ''; proc.stdout.on('data', d => { a += d; if (/Beenden mit Strg/.test(a)) ok2(a); }); proc.stderr.on('data', d => a += d); proc.on('exit', c => nein(new Error('beendet ' + c + a))); setTimeout(() => nein(new Error('Start: ' + a)), 8000); });
+const k = JSON.parse(readFileSync(join(ORDNER, 'config.json'), 'utf8'));
+t('Nur zwei Wörter entstehen', !!k.wort_kasse && !!k.wort_admin && !k.wort_verkauf && !k.wort_anzeige && !k.wort_order && !k.wort_kueche && k.offene_rollen.length === 4);
+t('Start nennt Terminal- und Administratorwort, Rest offen', aus.includes(k.wort_kasse) && aus.includes(k.wort_admin) && /Ohne Wort \(nur WLAN\): Verkauf, Anzeige, Bestellung aufnehmen, Bestellanzeige/.test(aus), aus);
+const post = o => fetch('http://127.0.0.1:' + HTTP + '/api', { method: 'POST', body: JSON.stringify(o) }).then(r => r.json());
+t('Terminal verlangt sein Wort', !!(await post({ aktion: 'holen' })).fehler && (await post({ aktion: 'holen', wort: k.wort_kasse })).ok);
+t('Anspruch „kasse“ ohne Wort reicht nicht', !!(await post({ aktion: 'holen', rolle: 'kasse' })).fehler);
+await post({ wort: k.wort_kasse, aktion: 'karten', was: 'anlegen', karten: [{ nr: 'A0001', code: 'K7Q2' }] });
+await post({ wort: k.wort_kasse, aktion: 'sync', geraet: { id: 'T', schluessel: 'kt' }, cursor: 0, kv: 0, neu: [{ id: 'bT1', karte: 'A0001', cent: 2000, art: 'auf', zeit: Date.now(), geraet: 'T', kc: 'K7Q2', n: 1, k: 'x' }] });
+const v = await post({ rolle: 'verkauf', aktion: 'sync', geraet: { id: 'V', schluessel: 'kv' }, cursor: 0, kv: 0, neu: [{ id: 'bV1', karte: 'A0001', cent: -500, art: 'ab', zeit: Date.now(), geraet: 'V', kc: 'K7Q2', n: 1, k: 'y' }] });
+t('Verkauf bucht ohne Wort', v.ergebnisse && v.ergebnisse.bV1.st === 'ok', JSON.stringify(v).slice(0, 200));
+t('Anzeige ohne Wort', (await post({ rolle: 'anzeige', aktion: 'bestand', karte: 'GK-A0001-K7Q2' })).cent === 1500);
+t('Bestellung ohne Wort', (await post({ rolle: 'order', aktion: 'bestellung', was: 'neu', id: 'o-lokal-1', tisch: '3', pos: [{ n: 'Bier', a: 1, g: 'G' }] })).ok);
+t('Bestellanzeige ohne Wort', (await post({ rolle: 'kueche', aktion: 'bestellung', was: 'liste', cursor: 0 })).bestellungen.length === 1);
+t('Infoseite zeigt „offen“', /Verkauf:\s+offen/.test(await fetch('http://127.0.0.1:' + HTTP + '/api').then(r => r.text())));
+proc.removeAllListeners('exit'); proc.kill(); console.log(ok + ' ok, ' + bad + ' Fehler'); process.exit(bad ? 1 : 0);
