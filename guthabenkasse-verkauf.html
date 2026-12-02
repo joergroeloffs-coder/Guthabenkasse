@@ -1084,7 +1084,7 @@ function qrSvg(text){
 /* Die Nummer steht oben in der Kopfzeile und ist dazu da, zwei Geräte
    nebeneinanderlegen zu können. Bei jeder Änderung, die man merkt,
    weiterdrehen. */
-var VERSION = "3.1.0";
+var VERSION = "3.1.1";
 
 /* ============================== Daten ==============================
 
@@ -5181,6 +5181,7 @@ function geraeteTabelle() {
 
 function zeichneVerwaltung() {
   var e = document.getElementById("verwaltungInhalt"); if (!e) return;
+  if (document.activeElement && e.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#artikelEditor")) return;   /* nicht mitten im Tippen neu zeichnen */
   var b = verwaltungStand.bericht;
   var geh = b ? berichtHtmlV2(b) : '<p class="muted">„Auswerten“ holt die aktuellen Zahlen aus der Ablage.</p>';
   var abg = db.abgelehnt.filter(function (x) { return !x.gesehen; });
@@ -5353,39 +5354,118 @@ urteilZwei = function (tab) { kartenArtikelWeg(tab); return _urteilZwei.apply(th
 var _bestandZeigen = bestandZeigen;
 bestandZeigen = function (tab, nr) { _bestandZeigen(tab, nr); kartenArtikelZeigen(tab, nr); };
 
+/* Artikel und Preise: eine Tabelle zum Ausfüllen, mit Beispiel, Vorlage und Dateiimport */
+var artikelEntwurf = null;   /* Eingaben, die noch nicht gespeichert sind (bleiben beim Neuzeichnen erhalten) */
+var ARTIKEL_BEISPIEL = [
+  ["Bier 0,3 l", "3,80", "G"], ["Bier 0,5 l", "4,80", "G"], ["Wein 0,2 l", "4,50", "G"], ["Apfelschorle", "3,00", "G"], ["Cola", "3,00", "G"], ["Wasser", "2,50", "G"], ["Kaffee", "2,50", "G"],
+  ["Bratwurst", "4,50", "S"], ["Pommes", "4,00", "S"], ["Schnitzel mit Pommes", "14,50", "S"], ["Kuchen", "3,50", "S"]];
+function artikelZeilen() {
+  if (artikelEntwurf) return artikelEntwurf;
+  return artikelListe().map(function (x) { return { n: x.n, p: eur(x.p).replace(/\./g, ""), g: x.g === "S" ? "S" : "G" }; });
+}
 function artikelBearbeitenHtml() {
-  return '<div class="karte"><div class="titel"><h2>Artikel und Preise</h2></div><div class="inhalt">' +
-    '<p class="muted" style="margin-top:0">Eine Zeile je Artikel: Name; Preis; Gruppe. Zum Beispiel <span class="mono">Bier 0,3 l; 3,80; Getränk</span> oder <span class="mono">Schnitzel; 14,50; Speise</span> (ohne Gruppe gilt Getränk). Höchstens 30. Die Gruppe ordnet die Artikel in der App „Bestellung“ den Reitern Getränke und Speisen zu. Die Tasten erscheinen auf allen Geräten im Reiter Abbuchen. Leer lassen = nur Beträge eintippen.</p>' +
-    '<textarea id="artikelText" rows="8" spellcheck="false" style="width:100%;font:14px/1.4 monospace;padding:8px;border:1px solid var(--linie);border-radius:6px"></textarea>' +
-    '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf voll" id="artikelSpeichern">Speichern</button></div><div id="artikelMeldung" class="muted" style="margin-top:6px"></div></div></div>';
+  return '<div class="karte" id="artikelKarte"><div class="titel"><h2>Artikel und Preise</h2></div><div class="inhalt">' +
+    '<p style="margin-top:0">Hier steht, was verkauft wird. Die Artikel erscheinen als <b>Tasten</b> im Reiter Abbuchen und in der App <b>Bestellung</b> (Getränke und Speisen getrennt). Ohne Liste werden Beträge von Hand eingetippt.</p>' +
+    '<p class="muted">So füllst du eine Zeile aus: <b>Name</b> (zum Beispiel <i>Bier 0,3 l</i>), <b>Preis</b> in Euro (<i>3,80</i>), <b>Gruppe</b> Getränk oder Speise. Mit „+ Artikel“ kommt eine Zeile dazu, mit ✕ geht sie weg, mit ↑ ↓ änderst du die Reihenfolge.</p>' +
+    '<div id="artikelEditor"></div>' +
+    '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf" id="artikelNeu" type="button">+ Artikel</button>' +
+    '<button class="knopf" id="artikelBeispiel" type="button">Beispielliste einfügen</button>' +
+    '<button class="knopf" id="artikelVorlage" type="button">Vorlage für Excel (CSV)</button>' +
+    '<label class="knopf" style="cursor:pointer">Datei laden<input type="file" id="artikelDatei" accept=".csv,.txt,text/csv,text/plain" class="hide"></label></div>' +
+    '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf voll" id="artikelSpeichern" type="button">Speichern</button><span id="artikelZahl" class="muted"></span></div>' +
+    '<div id="artikelMeldung" class="muted" style="margin-top:6px"></div></div></div>';
 }
-function artikelTextFuellen() {
-  var f = document.getElementById("artikelText"); if (!f || document.activeElement === f) return;
-  f.value = artikelListe().map(function (x) { return x.n + "; " + eur(x.p).replace(/\./g, "") + "; " + (x.g === "S" ? "Speise" : "Getränk"); }).join("\n");
+function artikelEditorZeichnen() {
+  var e = document.getElementById("artikelEditor"); if (!e) return;
+  var z = artikelZeilen();
+  if (!z.length) z = artikelEntwurf = [{ n: "", p: "", g: "G" }];
+  e.innerHTML = '<div style="display:grid;grid-template-columns:minmax(0,1fr) 78px 112px 118px;gap:6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px"><span>Artikel</span><span>Preis €</span><span>Gruppe</span><span></span></div>' +
+    z.map(function (x, i) {
+      return '<div class="artZeile" data-i="' + i + '" style="display:grid;grid-template-columns:minmax(0,1fr) 78px 112px 118px;gap:6px;margin-bottom:5px;align-items:center">' +
+        '<input class="aN" maxlength="24" placeholder="' + (i === 0 ? "z. B. Bier 0,3 l" : "Name") + '" value="' + esc(x.n) + '" style="padding:0 9px;height:40px;font-size:15px">' +
+        '<input class="aP" inputmode="decimal" placeholder="' + (i === 0 ? "3,80" : "0,00") + '" value="' + esc(x.p) + '" style="padding:0 9px;height:40px;font-size:15px;text-align:right">' +
+        '<select class="aG" style="padding:0 6px;height:40px;line-height:1.2;font-size:15px"><option value="G"' + (x.g === "S" ? '' : ' selected') + '>Getränk</option><option value="S"' + (x.g === "S" ? ' selected' : '') + '>Speise</option></select>' +
+        '<span style="white-space:nowrap"><button type="button" class="knopf klein" data-aauf="' + i + '" aria-label="nach oben">↑</button> <button type="button" class="knopf klein" data-aab="' + i + '" aria-label="nach unten">↓</button> <button type="button" class="knopf klein" data-aweg="' + i + '" aria-label="Zeile löschen">✕</button></span></div>';
+    }).join("");
+  var zahl = document.getElementById("artikelZahl"); if (zahl) zahl.textContent = z.filter(function (x) { return x.n.trim(); }).length + " von 30 Artikeln";
 }
-function artikelAusText(text) {
-  var aus = [], fehler = "";
-  String(text || "").split(/\r?\n/).forEach(function (z, i) {
-    z = z.trim(); if (!z || fehler) return;
-    var m = /^(.*\S)\s*;\s*([\d.,]+)\s*€?\s*(?:;\s*(\S+)\s*)?$/.exec(z) || /^(.*\S)\s+(\d+(?:[.,]\d{1,2})?)\s*€?$/.exec(z);
-    var p = m ? centAus(m[2]) : NaN;
-    if (!m || !(p >= 0)) { fehler = "Zeile " + (i + 1) + " verstehe ich nicht: „" + z + "“. Richtig: Name; Preis; Getränk oder Speise"; return; }
-    aus.push({ n: m[1].trim(), p: p, g: /^s/i.test(m[3] || "") ? "S" : "G" });
+function artikelEingabenLesen() {
+  var zeilen = document.querySelectorAll("#artikelEditor .artZeile"); if (!zeilen.length) return;
+  artikelEntwurf = Array.prototype.map.call(zeilen, function (r) { return { n: r.querySelector(".aN").value, p: r.querySelector(".aP").value, g: r.querySelector(".aG").value }; });
+}
+function artikelTextFuellen() { artikelEditorZeichnen(); }
+function artikelAusDatei(text) {
+  var zeilen = String(text || "").replace(/^\ufeff/, "").split(/\r?\n/).filter(function (z) { return z.trim(); });
+  if (!zeilen.length) return [];
+  var trenner = zeilen[0].indexOf(";") >= 0 ? ";" : (zeilen[0].indexOf("\t") >= 0 ? "\t" : ",");
+  var aus = [];
+  zeilen.forEach(function (z, i) {
+    var t = z.split(trenner).map(function (x) { return x.replace(/^\s*"?|"?\s*$/g, ""); });
+    if (i === 0 && /^name|^artikel/i.test(t[0]) && /preis/i.test(t[1] || "")) return;
+    if (!t[0]) return;
+    aus.push({ n: t[0].slice(0, 24), p: t[1] || "", g: /^s/i.test(t[2] || "") ? "S" : "G" });
   });
-  return { liste: aus, fehler: fehler };
+  return aus;
 }
 function artikelSpeichern() {
-  var m = document.getElementById("artikelMeldung"), r = artikelAusText(document.getElementById("artikelText").value);
-  var zeige = function (t) { if (m) m.textContent = t; };
-  if (r.fehler) { zeige(r.fehler); return; }
+  artikelEingabenLesen();
+  var m = document.getElementById("artikelMeldung"), zeige = function (t) { if (m) m.textContent = t; };
+  var liste = [], fehler = "";
+  (artikelEntwurf || []).forEach(function (x, i) {
+    if (fehler || (!x.n.trim() && !String(x.p).trim())) return;
+    var p = centAus(x.p);
+    if (!x.n.trim()) { fehler = "Zeile " + (i + 1) + ": Es fehlt der Name."; return; }
+    if (!(p >= 0)) { fehler = "Zeile " + (i + 1) + " („" + x.n.trim() + "“): Der Preis fehlt oder ist keine Zahl. Richtig zum Beispiel 3,80"; return; }
+    liste.push({ n: x.n.trim(), p: p, g: x.g === "S" ? "S" : "G" });
+  });
+  if (fehler) { zeige(fehler); return; }
   if (!wolkeBereit()) { zeige("Das geht nur mit Verbindung zur Ablage."); return; }
   zeige("Speichert …");
-  rufeAblage({ aktion: "artikel", artikel: r.liste }).then(function (a) {
+  rufeAblage({ aktion: "artikel", artikel: liste }).then(function (a) {
     if (!a.ok) { zeige(a.fehler || "Nicht gespeichert"); return; }
-    db.einst = Object.assign({}, db.einst || {}, { artikel: a.artikel, artikelV: a.artikelV }); sichern(); wk = []; artikelZeichnen();
-    zeige(a.artikel.length ? a.artikel.length + " Artikel gespeichert – erscheinen auf allen Geräten nach dem nächsten Abgleich." : "Liste geleert."); 
+    db.einst = Object.assign({}, db.einst || {}, { artikel: a.artikel, artikelV: a.artikelV }); sichern(); wk = []; artikelEntwurf = null; artikelZeichnen(); artikelEditorZeichnen();
+    zeige(a.artikel.length ? a.artikel.length + " Artikel gespeichert. Sie erscheinen auf allen Geräten nach dem nächsten Abgleich." : "Liste geleert.");
   }).then(null, function (f) { zeige("Keine Verbindung: " + (f && f.message || f)); });
 }
+document.addEventListener("click", function (e) {
+  var t = e.target && e.target.closest ? e.target.closest("#artikelKarte button") : null; if (!t) return;
+  var m = document.getElementById("artikelMeldung");
+  if (t.id === "artikelNeu") { artikelEingabenLesen(); artikelEntwurf = (artikelEntwurf || []).concat([{ n: "", p: "", g: "G" }]); artikelEditorZeichnen(); var l = document.querySelectorAll("#artikelEditor .aN"); if (l.length) l[l.length - 1].focus(); return; }
+  if (t.id === "artikelBeispiel") {
+    artikelEingabenLesen();
+    var vorhanden = (artikelEntwurf || []).some(function (x) { return x.n.trim(); });
+    if (vorhanden && !confirm("Die Beispielliste ersetzt die Liste, die jetzt hier steht. Weitermachen?")) return;
+    artikelEntwurf = ARTIKEL_BEISPIEL.map(function (x) { return { n: x[0], p: x[1], g: x[2] }; }); artikelEditorZeichnen();
+    if (m) m.textContent = "Das ist ein Beispiel. Ändere Namen und Preise, lösche, was ihr nicht braucht, und drücke dann Speichern."; return;
+  }
+  if (t.id === "artikelVorlage") {
+    var csv = "\ufeffName;Preis;Gruppe\r\nBier 0,3 l;3,80;Getränk\r\nCola;3,00;Getränk\r\nSchnitzel mit Pommes;14,50;Speise\r\n";
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "artikel-vorlage.csv"; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    if (m) m.textContent = "Vorlage gespeichert. In Excel füllen (Spalten Name, Preis, Gruppe), als CSV speichern und hier mit „Datei laden“ einlesen."; return;
+  }
+  var i = t.getAttribute("data-aauf") !== null ? Number(t.getAttribute("data-aauf")) : (t.getAttribute("data-aab") !== null ? Number(t.getAttribute("data-aab")) : (t.getAttribute("data-aweg") !== null ? Number(t.getAttribute("data-aweg")) : -1));
+  if (i < 0) return;
+  artikelEingabenLesen(); var z = artikelEntwurf;
+  if (t.getAttribute("data-aauf") !== null && i > 0) { var x = z[i]; z[i] = z[i - 1]; z[i - 1] = x; }
+  else if (t.getAttribute("data-aab") !== null && i < z.length - 1) { var y = z[i]; z[i] = z[i + 1]; z[i + 1] = y; }
+  else if (t.getAttribute("data-aweg") !== null) z.splice(i, 1);
+  artikelEditorZeichnen();
+});
+document.addEventListener("change", function (e) {
+  var f = e.target; if (!f) return;
+  if (f.id === "artikelDatei" && f.files && f.files[0]) {
+    var r = new FileReader(), m = document.getElementById("artikelMeldung");
+    r.onload = function () {
+      var l = artikelAusDatei(r.result);
+      if (!l.length) { if (m) m.textContent = "In der Datei habe ich keine Artikel gefunden. Spalten: Name; Preis; Gruppe."; return; }
+      artikelEntwurf = l.slice(0, 30); artikelEditorZeichnen();
+      if (m) m.textContent = l.length + " Artikel aus der Datei gelesen. Prüfen und dann Speichern." + (l.length > 30 ? " Es wurden nur die ersten 30 übernommen." : "");
+    };
+    r.readAsText(f.files[0], "utf-8"); f.value = "";
+  } else if (f.closest && f.closest("#artikelEditor")) artikelEingabenLesen();
+});
+document.addEventListener("input", function (e) { if (e.target && e.target.closest && e.target.closest("#artikelEditor")) artikelEingabenLesen(); });
 
 /* ======================= Zusammenfassung für den Gastgeber ======================= */
 function gastgeberDaten() {

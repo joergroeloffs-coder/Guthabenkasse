@@ -16,7 +16,7 @@ t('Start: Karten angelegt (2)', x.includes('Karten angelegt (2)'));
 await T.click('[data-gehe="karten"]'); await w(T, 200); t('Knopf führt zum Reiter', await T.evaluate(() => aktiverReiter === 'karten'));
 // Verwaltung
 await T.evaluate(() => reiterZeigen('verwaltung')); await w(T, 300);
-t('Verwaltung: Abrechnung und Artikel sichtbar, Technik eingeklappt', await T.evaluate(() => { const d = document.getElementById('technikVerw'); return !!d && !d.open && !!document.getElementById('vAuswerten').offsetParent && !!document.getElementById('artikelText').offsetParent && !document.getElementById('vJetzt').checkVisibility(); }));
+t('Verwaltung: Abrechnung und Artikel sichtbar, Technik eingeklappt', await T.evaluate(() => { const d = document.getElementById('technikVerw'); return !!d && !d.open && !!document.getElementById('vAuswerten').offsetParent && !!document.getElementById('artikelEditor').offsetParent && !document.getElementById('vJetzt').checkVisibility(); }));
 await T.click('#technikVerw summary'); await w(T, 200);
 t('Technik lässt sich öffnen und bleibt nach dem Neuzeichnen offen', await T.evaluate(() => { zeichneVerwaltung(); return document.getElementById('technikVerw').open && document.getElementById('vJetzt').checkVisibility(); }));
 // Optionen

@@ -11,15 +11,33 @@ await V.evaluate(() => syncJetzt(5000)); await w(V, 300);
 t('Ohne Liste: keine Artikel-Tasten', await V.evaluate(() => { artikelZeichnen(); const p = document.getElementById('artikelPanel'); return !p || p.style.display === 'none'; }));
 // Terminal: Liste pflegen
 await T.evaluate(() => reiterZeigen('verwaltung')); await w(T, 300);
-t('Terminal hat die Artikelkarte', await T.evaluate(() => !!document.getElementById('artikelText')));
-t('Verkauf hat sie nicht', await V.evaluate(() => { reiterZeigen('meine'); return !document.getElementById('artikelText'); }));
-await T.fill('#artikelText', 'Bier 0,3 l; 3,80\nCola; 3\nSchnitzel 14,50');
+t('Terminal hat den Artikel-Editor mit einer leeren Beispielzeile', await T.evaluate(() => !!document.getElementById('artikelEditor') && document.querySelectorAll('#artikelEditor .artZeile').length === 1 && document.querySelector('#artikelEditor .aN').placeholder.includes('Bier')));
+t('Verkauf hat ihn nicht', await V.evaluate(() => { reiterZeigen('meine'); return !document.getElementById('artikelEditor'); }));
+// Beispielliste einfügen
+await T.evaluate(() => { window.confirm = () => true; });
+await T.click('#artikelBeispiel'); await w(T, 200);
+t('Beispielliste füllt elf Zeilen', await T.evaluate(() => document.querySelectorAll('#artikelEditor .artZeile').length === 11 && document.querySelector('#artikelEditor .aN').value === 'Bier 0,3 l'));
+t('Zähler und Hinweis', (await T.textContent('#artikelZahl')).includes('11 von 30') && (await T.textContent('#artikelMeldung')).includes('Beispiel'));
+// Nur die gewünschten drei Zeilen behalten: Zeilen löschen, Preis ändern, Zeile ergänzen, verschieben
+await T.evaluate(() => { artikelEntwurf = [{ n: 'Bier 0,3 l', p: '3,80', g: 'G' }, { n: 'Cola', p: '3', g: 'G' }, { n: 'Schnitzel', p: '14,50', g: 'S' }]; artikelEditorZeichnen(); });
+await T.click('[data-aab="0"]'); await T.click('[data-aauf="2"]');
+t('Zeilen lassen sich verschieben', await T.evaluate(() => artikelEntwurf.map(x => x.n).join() === 'Cola,Schnitzel,Bier 0,3 l' || artikelEntwurf.map(x => x.n).join() === 'Cola,Bier 0,3 l,Schnitzel'), await T.evaluate(() => artikelEntwurf.map(x => x.n).join()));
+await T.evaluate(() => { artikelEntwurf = [{ n: 'Bier 0,3 l', p: '3,80', g: 'G' }, { n: 'Cola', p: '3', g: 'G' }, { n: 'Schnitzel', p: '14,50', g: 'S' }]; artikelEditorZeichnen(); });
+await T.click('#artikelNeu'); await T.fill('#artikelEditor .artZeile:last-child .aN', 'Pommes'); await T.fill('#artikelEditor .artZeile:last-child .aP', 'abc'); await T.click('#artikelSpeichern');
+t('Falscher Preis wird bei der Zeile erklärt', (await T.textContent('#artikelMeldung')).includes('Zeile 4') && (await T.textContent('#artikelMeldung')).includes('Pommes'), await T.textContent('#artikelMeldung'));
+await T.fill('#artikelEditor .artZeile:last-child .aP', '4'); await T.selectOption('#artikelEditor .artZeile:last-child .aG', 'S');
+t('Eingaben überstehen ein Neuzeichnen der Verwaltung', await T.evaluate(() => { zeichneVerwaltung(); return document.querySelectorAll('#artikelEditor .artZeile').length === 4 && document.querySelector('#artikelEditor .artZeile:last-child .aN').value === 'Pommes'; }));
 await T.click('#artikelSpeichern'); await w(T, 800);
-t('Speichern meldet Anzahl', (await T.textContent('#artikelMeldung')).includes('3 Artikel'), await T.textContent('#artikelMeldung'));
-t('Ablage hat die Liste', A.srv.post('ka', { aktion: 'holen' }).ok);
-await T.fill('#artikelText', 'Bier; 3,80\nkaputt'); await T.click('#artikelSpeichern');
-t('Fehlerhafte Zeile wird erklärt', (await T.textContent('#artikelMeldung')).includes('Zeile 2'));
-await T.evaluate(() => { document.getElementById('artikelText').value = 'Bier 0,3 l; 3,80\nCola; 3\nSchnitzel 14,50'; }); await T.click('#artikelSpeichern'); await w(T, 600);
+t('Speichern meldet Anzahl', (await T.textContent('#artikelMeldung')).includes('4 Artikel'), await T.textContent('#artikelMeldung'));
+t('Ablage hat Preise und Gruppen', await T.evaluate(() => artikelListe().length === 4 && artikelListe()[3].g === 'S' && artikelListe()[3].p === 400 && artikelListe()[1].p === 300));
+// Vorlage und Datei
+const [dl] = await Promise.all([T.waitForEvent('download'), T.click('#artikelVorlage')]);
+const vorlage = (await import('node:fs')).readFileSync(await dl.path(), 'utf8'); t('Vorlage (CSV) mit Beispielzeilen', vorlage.includes('Name;Preis;Gruppe') && vorlage.includes('Bier 0,3 l;3,80;Getränk'));
+const csvPfad = '/tmp/artikel-test.csv'; (await import('node:fs')).writeFileSync(csvPfad, '\ufeffName;Preis;Gruppe\r\nKaffee;2,50;Getränk\r\nKuchen;3,50;Speise\r\n');
+await T.setInputFiles('#artikelDatei', csvPfad); await w(T, 300);
+t('Datei wird eingelesen (ohne Kopfzeile)', await T.evaluate(() => artikelEntwurf.length === 2 && artikelEntwurf[1].n === 'Kuchen' && artikelEntwurf[1].g === 'S' && artikelEntwurf[0].p === '2,50'), await T.evaluate(() => JSON.stringify(artikelEntwurf)));
+await T.evaluate(() => { artikelEntwurf = [{ n: 'Bier 0,3 l', p: '3,80', g: 'G' }, { n: 'Cola', p: '3', g: 'G' }, { n: 'Schnitzel', p: '14,50', g: 'S' }]; artikelEditorZeichnen(); });
+await T.click('#artikelSpeichern'); await w(T, 700);
 // Verkauf bekommt die Liste
 await V.evaluate(() => syncJetzt(5000)); await w(V, 400);
 await V.evaluate(() => reiterZeigen('ab')); await w(V, 300);
