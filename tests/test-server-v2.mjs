@@ -210,7 +210,7 @@ r=s.post('ad',{aktion:'neubeginn'}); t('neubeginn admin',r.ok);
   s9.post('ka',{aktion:'artikel',artikel:[{n:'Bier',p:380,g:'G'},{n:'Schnitzel',p:1450,g:'S'}]});
   const pos=[{n:'Bier',a:2,g:'G'},{n:'Schnitzel',a:1,g:'S',w:'ohne Zwiebeln'}];
   t('Bestellung: Anzeige-Wort und Verkauf dürfen nicht',bs('an',{was:'neu'}).verweigert===true||bs('an',{was:'neu'}).fehler!==undefined);
-  t('Bestellung: Verkaufswort darf nicht',!!bs('vk',{was:'liste'}).verweigert);
+  t('Bestellung: Verkauf darf nur lesen',bs('vk',{was:'liste',cursor:0}).ok&&!!bs('vk',{was:'neu',id:'o-vk-1',tisch:'1',pos:[{n:'Bier',a:1,g:'G'}]}).verweigert&&!!bs('vk',{was:'status',id:'x',gruppe:'G',status:'arbeit'}).verweigert&&!!bs('vk',{was:'storno',id:'x'}).verweigert);
   t('Bestellgerät darf nichts anderes',!!s9.post('or',{aktion:'holen'}).verweigert&&!!s9.post('ku',{aktion:'karten',was:'anlegen',karten:[]}).verweigert&&!!s9.post('or',{aktion:'bestand',karte:'GK-A0001'}).verweigert);
   let r=bs('or',{was:'neu',id:'o-test-1',tisch:'Tisch 5',notiz:'Allergie Nüsse',wer:'Anna',pos}); t('Bestellung aufgeben',r.ok&&r.bestellung.nr===1&&r.bestellung.st.G==='neu'&&r.bestellung.st.S==='neu',JSON.stringify(r));
   r=bs('or',{was:'neu',id:'o-test-1',tisch:'Tisch 5',pos}); t('Bestellung idempotent',r.ok&&r.schon&&bs('or',{was:'liste',cursor:0}).bestellungen.length===1);
@@ -254,7 +254,43 @@ r=s.post('ad',{aktion:'neubeginn'}); t('neubeginn admin',r.ok);
   t('Offen: Bestellanzeige ohne Wort setzt Status, kann nicht aufnehmen',so.post('',{aktion:'bestellung',rolle:'kueche',was:'status',id:'o-offen-1',gruppe:'G',status:'arbeit'}).ok&&!!so.post('',{aktion:'bestellung',rolle:'kueche',was:'neu',id:'o-offen-2',tisch:'1',pos:[{n:'Bier',a:1,g:'G'}]}).verweigert);
   t('Offen: Bestellgerät darf nichts anderes',!!so.post('',{aktion:'holen',rolle:'order'}).verweigert);
   t('Offen: Terminal mit Wort geht weiter',so.post('ka',{aktion:'holen'}).ok);
-  t('Infoseite sagt „offen“',/Verkauf:\s+offen/.test(so.sb.doGet().text)&&/Skriptfassung 2\.4/.test(so.sb.doGet().text));
+  t('Infoseite sagt „offen“',/Verkauf:\s+offen/.test(so.sb.doGet().text)&&/Skriptfassung 2\.\d/.test(so.sb.doGet().text));
   const sg=server2(); t('Geschlossen (Standard): Anspruch allein reicht nicht',!!sg.post('',{aktion:'holen',rolle:'verkauf'}).fehler);
+}
+// Posten abhaken und Tisch bezahlen
+{ const sp=server2(); const bs=(w,o)=>sp.post(w,Object.assign({aktion:'bestellung'},o));
+  sp.post('ka',{aktion:'karten',was:'anlegen',karten:[{nr:'A0001',code:'K7Q2'},{nr:'A0002',code:'ABCD'}]});
+  const T=dev(sp,'T','kt','Anna'), V=dev(sp,'V','kv','Ben'), W=dev(sp,'W','kw','Cem');
+  T.sync('ka',[T.buche('A0001',5000,'auf',{kc:'K7Q2'}),T.buche('A0002',5000,'auf',{kc:'ABCD'})]);
+  const pos=[{n:'Bier',a:2,g:'G',p:380},{n:'Cola',a:1,g:'G',p:300},{n:'Schnitzel',a:1,g:'S',p:1450},{n:'Frei',a:1,g:'S'}];
+  let r=bs('or',{was:'neu',id:'o-pay-1',tisch:'Tisch 7',wer:'Anna',pos}); t('Bestellung mit Preisen und Haken-Feld',r.ok&&r.bestellung.pos[0].p===380&&r.bestellung.pos[0].f===0&&r.bestellung.pos[3].p===undefined);
+  t('Ungültiger Preis abgelehnt',!!bs('or',{was:'neu',id:'o-pay-x',tisch:'1',pos:[{n:'X',a:1,g:'G',p:-1}]}).fehler);
+  // Posten abhaken
+  t('Bedienung darf keine Posten abhaken',!!bs('or',{was:'posten',id:'o-pay-1',gruppe:'G',indices:[0],fertig:true}).verweigert);
+  r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'G',indices:[0],fertig:true}); t('Erster Haken: Gruppe „in Arbeit“',r.ok&&r.bestellung.st.G==='arbeit'&&r.bestellung.pos[0].f>0&&r.bestellung.pos[1].f===0);
+  r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'G',indices:[1],fertig:true}); t('Letzter Haken: Gruppe „fertig“',r.bestellung.st.G==='fertig'&&r.bestellung.st.S==='neu');
+  r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'G',indices:[0],fertig:false}); t('Haken weg: wieder „in Arbeit“',r.bestellung.st.G==='arbeit');
+  r=bs('ku',{was:'status',id:'o-pay-1',gruppe:'S',status:'fertig'}); t('Gruppenknopf „fertig“ hakt alle Posten ab',r.bestellung.pos[2].f>0&&r.bestellung.pos[3].f>0&&r.bestellung.st.S==='fertig');
+  r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'S',alle:true,fertig:false}); t('Alle Haken weg setzt zurück',r.bestellung.st.S==='neu'&&r.bestellung.pos[2].f===0);
+  // Bezahlen
+  const ref=(i,extra)=>Object.assign({o:'o-pay-1',i},extra||{});
+  let b1=V.buche('A0001',-(2*380+300),'ab',{kc:'K7Q2',best:[ref(0),ref(1)]}); r=V.sync('vk',[b1]); t('Getränke des Tisches bezahlt',r.ergebnisse[b1.id].st==='ok');
+  let o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Posten sind als bezahlt markiert',o.pos[0].b===b1.id&&o.pos[1].b===b1.id&&!o.pos[2].b);
+  let b2=W.buche('A0002',-(2*380+300),'ab',{kc:'ABCD',best:[ref(0),ref(1)]}); r=W.sync('vk',[b2]); t('Zweites Gerät kann dieselben Posten nicht nochmal bezahlen',r.ergebnisse[b2.id].st==='abgelehnt'&&r.ergebnisse[b2.id].code==='bezahlt'&&/bezahlt/.test(r.ergebnisse[b2.id].grund));
+  t('Dabei wird nichts abgebucht',sp.post('ka',{aktion:'holen'}).daten.buchungen.filter(x=>x.karte==='A0002'&&x.art==='ab').length===0);
+  let b3=W.buche('A0002',-1000,'ab',{kc:'ABCD',best:[ref(2)]}); r=W.sync('vk',[b3]); t('Summe muss zu den Posten passen',r.ergebnisse[b3.id].st==='abgelehnt'&&/Summe/.test(r.ergebnisse[b3.id].grund));
+  let b4=W.buche('A0002',-1450,'ab',{kc:'ABCD',best:[ref(2),ref(2)]}); r=W.sync('vk',[b4]); t('Derselbe Posten doppelt in einer Buchung abgelehnt',r.ergebnisse[b4.id].st==='abgelehnt');
+  let b5=W.buche('A0002',-1500,'ab',{kc:'ABCD',best:[ref(2),ref(3,{p:50})]}); r=W.sync('vk',[b5]); t('Posten ohne Preis: Preis aus der Anfrage',r.ergebnisse[b5.id].st==='ok'&&bs('vk',{was:'liste',cursor:0}).bestellungen[0].pos[3].b===b5.id);
+  { const bu=W.buche('A0002',-100,'ab',{kc:'ABCD',best:[{o:'nix',i:0,p:100}]}); t('Unbekannte Bestellung abgelehnt',W.sync('vk',[bu]).ergebnisse[bu.id].st==='abgelehnt'); }
+  // Wiederholung derselben Buchung ist harmlos
+  r=V.sync('vk',[b1]); t('Wiederholte Buchung gilt als doppelt, nicht als neue Zahlung',r.ergebnisse[b1.id].st==='doppelt');
+  // Rücknahme gibt die Posten wieder frei
+  const st=V.buche('A0001',2*380+300,'storno',{ref:b1.id,id:'st-'+b1.id}); r=V.sync('vk',[st]); t('Rücknahme klappt',r.ergebnisse['st-'+b1.id].st==='ok');
+  o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Nach der Rücknahme sind die Posten wieder offen',!o.pos[0].b&&!o.pos[1].b&&o.pos[3].b===b5.id);
+  // Stornierte Bestellung kann nicht bezahlt werden
+  bs('or',{was:'neu',id:'o-pay-2',tisch:'Tisch 8',pos:[{n:'Cola',a:1,g:'G',p:300}]}); bs('or',{was:'storno',id:'o-pay-2'});
+  let b6=V.buche('A0001',-300,'ab',{kc:'K7Q2',best:[{o:'o-pay-2',i:0}]}); r=V.sync('vk',[b6]); t('Stornierte Bestellung nicht bezahlbar',r.ergebnisse[b6.id].st==='abgelehnt');
+  // Bestellposten nur bei Abbuchungen
+  const bad=T.buche('A0001',500,'auf',{kc:'K7Q2',best:[ref(0)]}); r=T.sync('ka',[bad]); t('„best“ nur bei Abbuchungen',r.ergebnisse[bad.id].st==='abgelehnt');
 }
 console.log(ok+' ok, '+bad+' Fehler');

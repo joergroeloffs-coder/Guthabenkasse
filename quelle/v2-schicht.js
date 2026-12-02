@@ -733,7 +733,7 @@ function abbuchenAusfuehren(nr, cent) {
       klingen("nein"); return false;
     }
     var verkauf = buchen(nr, -cent, "ab", null, null, true), tb = null;
-    if (wk.length && wkSumme() === cent) verkauf.pos = wk.map(function (x) { return { n: x.n, p: x.p, a: x.a }; });
+    if (wk.length && wkSumme() === cent) { verkauf.pos = wk.map(function (x) { return { n: x.n, p: x.p, a: x.a }; }); if (wkBest.length) verkauf.best = wkBest.map(function (r) { var c = { o: r.o, i: r.i }; if (r.p !== undefined) c.p = r.p; return c; }); }
     if (anschreibenAn && vorher - cent < 0) verkauf.an = 1;
     if (tip > 0) { tb = buchen(nr, -tip, "trinkgeld", null, null, true); tb.zu = verkauf.id; if (verkauf.an) tb.an = 1; }
     return sichernBestaetigt().then(function (gespeichert) {
@@ -747,7 +747,7 @@ function abbuchenAusfuehren(nr, cent) {
         if (saldo(nr) < 0) begleichAnbieten("ab", nr);
         ergebnisAb(nr, cent, tip, notiz || (nichtGereicht ? _t("zum Aufrunden reichte das Guthaben nicht") : ""));
         klingen("ab"); erfahrungZaehlen();
-        $("abBetrag").value = ""; wkLeeren(); anschreibenAn = false; schreibHinweisZeigen(); rundeHinweisZeigen();
+        $("abBetrag").value = ""; wkLeeren(); if (MODUS === "verkauf") setTimeout(tischeLaden, 1500); anschreibenAn = false; schreibHinweisZeigen(); rundeHinweisZeigen();
         ergebnisAbschluss("ab");
       };
       if (ohneAblage()) { zeigen(""); return true; }
@@ -901,16 +901,17 @@ var _reiterZeigen = reiterZeigen;
 reiterZeigen = function (name) {
   if (MODUS === "terminal" && (name === "karten" || name === "verwaltung" || name === "einstellungen") && !pinPruefen()) return;
   _reiterZeigen(name);
-  ["verwaltung", "meine", "auszahlung", "uebersicht"].forEach(function (r) {
+  ["verwaltung", "meine", "auszahlung", "uebersicht", "tische"].forEach(function (r) {
     var e = document.getElementById("reiter-" + r); if (e) e.classList.toggle("hide", r !== name);
   });
   if (name === "verwaltung") zeichneVerwaltung();
   if (name === "uebersicht") zeichneUebersicht();
+  if (name === "tische") { zeichneTische(); tischeLaden(); }
   if (name === "meine") zeichneMeine();
   if (name === "auszahlung") zeichneAuszahlung();
 };
 rolleAnwenden = function () {
-  var zeigen = MODUS === "verkauf" ? { ab: true, meine: true, einstellungen: true }
+  var zeigen = MODUS === "verkauf" ? { ab: true, tische: true, meine: true, einstellungen: true }
                                    : { uebersicht: true, auf: true, ab: true, auszahlung: true, karten: true, verwaltung: true, einstellungen: true };
   document.querySelectorAll("nav button").forEach(function (b) { b.classList.toggle("hide", !zeigen[b.getAttribute("data-reiter")]); });
   var jetzt = document.querySelector('nav button[aria-current="true"]');
@@ -1128,14 +1129,104 @@ document.addEventListener("click", function (e) {
   reiterZeigen(t.getAttribute("data-gehe"));
 });
 
+/* ======================= Verkauf: Tische abrechnen ======================= */
+var tische = { orders: {}, cursor: 0, epoche: null, artikel: [], offen: null, abgewaehlt: {}, preise: {}, filter: "" };
+function tischeLaden() {
+  if (!wolkeBereit()) return;
+  if (tische.laedt) { tische.nochmal = true; return; }
+  if (tische.zuruecksetzen) { tische.cursor = 0; tische.orders = {}; tische.epoche = null; tische.zuruecksetzen = false; }
+  tische.laedt = true;
+  var danach = function () { tische.laedt = false; if (tische.nochmal) { tische.nochmal = false; tischeLaden(); } };
+  Promise.race([wolkeRufen({ aktion: "bestellung", was: "liste", cursor: tische.cursor, epoche: tische.epoche, wort: db.ablage.wort, geraet: { id: db.geraet } }), nachZeit(12000)]).then(function (a) {
+    if (!a || !a.ok) { tische.fehler = (a && a.fehler) || "Keine Antwort"; zeichneTische(); danach(); return; }
+    tische.fehler = ""; if (a.reset) tische.orders = {};
+    (a.bestellungen || []).forEach(function (o) { tische.orders[o.id] = o; });
+    tische.cursor = a.cursor; tische.epoche = a.epoche; tische.artikel = a.artikel || [];
+    zeichneTische(); danach();
+  }, function (f) { tische.fehler = String(f && f.message || f); zeichneTische(); danach(); });
+}
+function tischPreis(o, p) {
+  if (typeof p.p === "number") return p.p;
+  var l = tische.artikel || []; for (var i = 0; i < l.length; i++) if (l[i].n === p.n) return l[i].p;
+  var e = tische.preise[o.id + "#" + o.pos.indexOf(p)]; return typeof e === "number" ? e : undefined;
+}
+function tischeGruppiert() {
+  var g = {};
+  Object.keys(tische.orders).map(function (k) { return tische.orders[k]; }).filter(function (o) { return !o.x; }).sort(function (a, b) { return a.zeit - b.zeit; }).forEach(function (o) {
+    var key = String(o.tisch).trim().toLowerCase(), t = g[key] || (g[key] = { key: key, name: o.tisch, offene: [], bezahlt: 0, erste: o.zeit });
+    o.pos.forEach(function (p, i) { if (p.b) t.bezahlt++; else t.offene.push({ o: o, p: p, i: i }); });
+  });
+  return Object.keys(g).map(function (k) { return g[k]; }).filter(function (t) { return t.offene.length; }).sort(function (a, b) { return a.erste - b.erste; });
+}
+function zeichneTische(erzwingen) {
+  var e = document.getElementById("tischeInhalt"); if (!e) return;
+  if (!erzwingen && document.activeElement && document.activeElement.closest && document.activeElement.closest("#tischeInhalt") && /^INPUT$/.test(document.activeElement.tagName)) return;
+  var liste = tischeGruppiert(), t = tische.offen && liste.filter(function (x) { return x.key === tische.offen; })[0];
+  var kopf = '<div class="reihe umbruch" style="margin-bottom:8px"><span class="muted">' + (tische.fehler ? '⚠ ' + esc(tische.fehler) : (wolkeBereit() ? 'Aktuell von der Ablage' : 'Keine Ablage')) + '</span><button class="knopf klein" data-tneu="1" style="margin-left:auto">Aktualisieren</button></div>';
+  if (!t) {
+    tische.offen = null;
+    e.innerHTML = kopf + '<div class="karte"><div class="titel"><h2>Offene Tische</h2></div><div class="inhalt">' +
+      '<input id="tischFilter" placeholder="Tisch suchen" value="' + esc(tische.filter) + '" autocomplete="off" style="margin-bottom:8px">' +
+      (liste.length ? liste.filter(function (x) { return !tische.filter || x.name.toLowerCase().indexOf(tische.filter.toLowerCase()) >= 0; }).map(function (x) {
+        var summe = 0, fehlt = 0; x.offene.forEach(function (q) { var p = tischPreis(q.o, q.p); if (p === undefined) fehlt++; else summe += p * q.p.a; });
+        return '<button class="knopf" data-tisch="' + esc(x.key) + '" style="display:flex;width:100%;height:auto;padding:12px;margin:0 0 6px;text-align:left;justify-content:space-between;align-items:center"><span><b style="font-size:18px">' + esc(x.name) + '</b><br><span style="font-weight:400;font-size:13px">' + x.offene.length + ' offene Posten' + (x.bezahlt ? ', ' + x.bezahlt + ' bezahlt' : '') + '</span></span><b style="font-size:18px">' + (fehlt ? '+ ' : '') + eur(summe) + ' €</b></button>';
+      }).join("") : '<p class="muted">Keine offenen Tische. Bestellungen der Bedienungen erscheinen hier, sobald sie aufgenommen sind.</p>') + '</div></div>';
+    return;
+  }
+  var auswahl = t.offene.filter(function (q) { return !tische.abgewaehlt[q.o.id + "#" + q.i]; }), summe = 0, fehlt = 0;
+  auswahl.forEach(function (q) { var p = tischPreis(q.o, q.p); if (p === undefined) fehlt++; else summe += p * q.p.a; });
+  e.innerHTML = kopf + '<button class="knopf klein" data-tzurueck="1" style="margin-bottom:8px">← Alle Tische</button>' +
+    '<div class="karte"><div class="titel"><h2>' + esc(t.name) + '</h2></div><div class="inhalt">' +
+    t.offene.map(function (q) {
+      var k = q.o.id + "#" + q.i, an = !tische.abgewaehlt[k], p = tischPreis(q.o, q.p), stat = q.o.st[q.p.g];
+      return '<div class="zeile"><label style="display:flex;gap:10px;align-items:center;flex:1;margin:0"><input type="checkbox" data-tpos="' + esc(k) + '"' + (an ? ' checked' : '') + ' style="width:22px;height:22px">' +
+        '<span class="grow"><b>' + q.p.a + '×</b> ' + esc(q.p.n) + (q.p.w ? ' <i>' + esc(q.p.w) + '</i>' : '') + '<br><span class="muted" style="font-size:12px">#' + q.o.nr + ' · ' + zeitpunkt(q.o.zeit) + ' · ' + (q.p.f ? 'fertig' : (stat === 'neu' ? 'neu' : 'in Arbeit')) + '</span></span></label>' +
+        (p === undefined ? '<input data-tpreis="' + esc(k) + '" inputmode="decimal" placeholder="Preis €" value="' + esc(tische.preisText && tische.preisText[k] || "") + '" style="width:84px">' : '<span class="betrag">' + eur(p * q.p.a) + ' €</span>') + '</div>';
+    }).join("") +
+    '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf klein" data-talle="1">Alle</button><button class="knopf klein" data-tkeine="1">Keine</button></div></div></div>' +
+    '<div class="karte"><div class="inhalt"><div class="reihe" style="justify-content:space-between;font-size:20px"><b>Summe</b><b>' + eur(summe) + ' €</b></div>' +
+    (fehlt ? '<p class="hinweis" style="margin:8px 0">Bei ' + fehlt + ' Posten fehlt der Preis. Bitte oben eintragen.</p>' : '') +
+    '<button class="knopf voll gross" id="tischAbbuchen" style="margin-top:8px"' + (!auswahl.length || fehlt ? ' disabled' : '') + '>Mit Karte abbuchen (' + auswahl.length + ' Posten)</button></div></div>';
+}
+function tischZuAbbuchen() {
+  var liste = tischeGruppiert(), t = liste.filter(function (x) { return x.key === tische.offen; })[0]; if (!t) return;
+  var refs = [], agg = {};
+  t.offene.forEach(function (q) {
+    if (tische.abgewaehlt[q.o.id + "#" + q.i]) return;
+    var p = tischPreis(q.o, q.p); if (p === undefined) return;
+    var r = { o: q.o.id, i: q.i }; if (typeof q.p.p !== "number") r.p = p; refs.push(r);
+    var k = q.p.n + "|" + p; agg[k] = agg[k] || { n: q.p.n.slice(0, 24), p: p, a: 0 }; agg[k].a += q.p.a;
+  });
+  if (!refs.length) return;
+  wk = Object.keys(agg).map(function (k) { return agg[k]; }); wkBest = refs; wkTisch = t.name;
+  reiterZeigen("ab"); wkSetzen();
+  melden("Tisch " + t.name + ": " + refs.length + " Posten, " + eur(wkSumme()) + " €. Jetzt die Karte scannen.");
+}
+document.addEventListener("click", function (e) {
+  var t = e.target && e.target.closest ? e.target.closest("#tischeInhalt button") : null; if (!t) return;
+  if (t.getAttribute("data-tneu")) { tische.zuruecksetzen = true; tischeLaden(); return; }
+  if (t.getAttribute("data-tisch")) { tische.offen = t.getAttribute("data-tisch"); tische.abgewaehlt = {}; zeichneTische(); return; }
+  if (t.getAttribute("data-tzurueck")) { tische.offen = null; zeichneTische(); return; }
+  if (t.getAttribute("data-talle")) { tische.abgewaehlt = {}; zeichneTische(); return; }
+  if (t.getAttribute("data-tkeine")) { tischeGruppiert().filter(function (x) { return x.key === tische.offen; }).forEach(function (x) { x.offene.forEach(function (q) { tische.abgewaehlt[q.o.id + "#" + q.i] = true; }); }); zeichneTische(); return; }
+  if (t.id === "tischAbbuchen") { tischZuAbbuchen(); return; }
+});
+document.addEventListener("change", function (e) {
+  var f = e.target; if (!f || !f.closest || !f.closest("#tischeInhalt")) return;
+  if (f.getAttribute("data-tpos")) { tische.abgewaehlt[f.getAttribute("data-tpos")] = !f.checked; zeichneTische(); }
+  else if (f.getAttribute("data-tpreis")) { var c = centAus(f.value); tische.preise[f.getAttribute("data-tpreis")] = c >= 0 ? c : undefined; tische.preisText = tische.preisText || {}; tische.preisText[f.getAttribute("data-tpreis")] = f.value; zeichneTische(true); }
+});
+document.addEventListener("input", function (e) { var f = e.target; if (f && f.id === "tischFilter") { tische.filter = f.value; var pos = f.selectionStart; zeichneTische(); var n = document.getElementById("tischFilter"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } });
+setInterval(function () { if (MODUS === "verkauf" && aktiverReiter === "tische" && !document.hidden) tischeLaden(); }, 4000);
+
 /* ======================= Artikel-Tasten ======================= */
-var wk = [], artikelZiffern = false;
+var wk = [], wkBest = [], wkTisch = "", artikelZiffern = false;
 function artikelListe() { return (db.einst && db.einst.artikel) || []; }
 function wkSumme() { return wk.reduce(function (s, x) { return s + x.p * x.a; }, 0); }
-function wkLeeren() { wk = []; artikelZeichnen(); }
+function wkLeeren() { wk = []; wkBest = []; wkTisch = ""; artikelZeichnen(); }
 function wkSetzen() { $("abBetrag").value = wk.length ? eur(wkSumme()).replace(/\./g, "") : ""; try { rundeHinweisZeigen(); } catch (e) {} artikelZeichnen(); }
 function wkPruefen() {   /* wurde der Betrag von Hand geändert, gilt der Warenkorb nicht mehr */
-  if (wk.length && centAus($("abBetrag").value) !== wkSumme()) { wk = []; artikelZeichnen(); }
+  if (wk.length && centAus($("abBetrag").value) !== wkSumme()) { wk = []; wkBest = []; wkTisch = ""; artikelZeichnen(); }
 }
 function artikelZeichnen() {
   var reiter = document.getElementById("reiter-ab"); if (!reiter) return;
@@ -1799,6 +1890,7 @@ function optionenAufraeumen() {
   var ziel = finde("Sicherung und Neubeginn"); if (ziel && ziel.parentNode) ziel.parentNode.insertBefore(det, ziel.nextSibling); else sec.appendChild(det);
 }
 function v2Start() {
+  if (MODUS === "verkauf") { var haupt = document.querySelector("main"); if (haupt && !document.getElementById("reiter-tische")) { var sec = document.createElement("section"); sec.id = "reiter-tische"; sec.className = "hide"; sec.innerHTML = '<div id="tischeInhalt"></div>'; haupt.appendChild(sec); } }
   try { optionenAufraeumen(); } catch (e) {}
   try { if (MODUS === "terminal" && !db.buchungen.length && !Object.keys(db.karten || {}).length) setTimeout(function () { reiterZeigen("uebersicht"); }, 0); } catch (e) {}
   /* Frisches Gerät: Terminal "T", Verkauf "V" (statt eines Zufallsbuchstabens); bei Doppelung wechselt es selbst */

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const wurzel = new URL('../', import.meta.url).pathname;
 const lies = p => readFileSync(wurzel + p, 'utf8');
-const VERSION = '3.1.1';
+const VERSION = '3.2.0';
 const kern = lies('quelle/kern.html');
 const schicht = lies('quelle/v2-schicht.js');
 
@@ -69,7 +69,7 @@ function bau(modus) {
 <section id="reiter-verwaltung" class="hide"><div id="verwaltungInhalt"></div></section>\n</main>`);
   } else {
     ersetze(/* nav */ '<button data-reiter="auf" aria-current="true">Aufbuchen</button>\n    <button data-reiter="ab">Abbuchen</button>\n    <button data-reiter="karten">Karten</button>',
-      '<button data-reiter="ab" aria-current="true">Abbuchen</button>\n    <button data-reiter="meine">Abrechnung</button>');
+      '<button data-reiter="ab" aria-current="true">Abbuchen</button>\n    <button data-reiter="tische">Tische</button>\n    <button data-reiter="meine">Abrechnung</button>');
     // Aufbuchen- und Karten-Bereiche gibt es hier nicht
     const a1 = h.indexOf('<!-- =========================== AUFBUCHEN');
     const a2 = h.indexOf('<!-- =========================== ABBUCHEN');

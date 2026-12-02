@@ -123,6 +123,13 @@ Die vierte App `guthabenkasse-bestellung.html` (auf der Startseite „Bestellung
 - **Startseite:** vier Aufgaben mit Erklärung, die zuletzt gewählte hervorgehoben.
 - **Anleitung:** Heft und Kurzkarten in `docs/handbuch/` ersetzen die früheren Einzelblätter.
 
+## Tische abrechnen und Posten abhaken (3.2.0, Skriptfassung 2.5)
+- **Preise in der Bestellung:** Jede Position einer Bestellung trägt ihren Preis (aus der Artikelliste; bei „+ Anderes“ wird der Preis abgefragt).
+- **Verkaufsgerät, Reiter „Tische“:** Zeigt alle Tische mit offenen Posten und der Summe (Bestellungen desselben Tisches sind zusammengefasst; die Groß- und Kleinschreibung zählt nicht). Tisch antippen, die zu zahlenden Posten ankreuzen (alle sind vorgewählt, für getrennte Rechnungen Häkchen wegnehmen; ein fehlender Preis lässt sich eintragen), **Mit Karte abbuchen** füllt den Reiter Abbuchen (Artikel und Betrag), dann die Karte scannen. Das Verkaufsgerät darf Bestellungen nur lesen.
+- **Doppelt bezahlen ausgeschlossen:** Die Abbuchung nennt die bezahlten Posten (`best`). Die Ablage prüft, dass sie noch unbezahlt sind und die Summe stimmt, markiert sie als bezahlt und lehnt sonst ab („Ein Posten ist schon bezahlt“). Eine **Rücknahme** der Abbuchung gibt die Posten wieder frei. Bezahlt werden dürfen alle offenen Posten, auch solche, die die Küche noch nicht fertig hat.
+- **Küche:** Jeder Posten hat ein Kästchen; der Fortschritt steht je Gruppe („2 von 5“). Der erste Haken setzt die Gruppe auf „in Arbeit“, der letzte auf „fertig“. Die Gruppenknöpfe **Anfangen, Alles fertig, Abgeholt** bleiben. Die Bedienung sieht die Haken in ihrer Liste, „bezahlt“ steht am Posten.
+- Das Terminal hat den Reiter Tische nicht; es kann Abbuchungen wie bisher von Hand und mit Artikeln.
+
 ## Rollen
 Die Rolle ergibt sich aus dem Zugangswort und wird **in der Ablage** geprüft, nicht nur in den Menüs: Verkauf darf abbuchen/abfragen/eigene letzte Buchung zurücknehmen; Kasse zusätzlich aufbuchen, Karten verwalten, Kassenbuch, Abschluss, Sicherung; Administrator zusätzlich Geräte, Einstellungen (Anschreiben, Offline-Limit), Wiederherstellen, neues Fest.
 

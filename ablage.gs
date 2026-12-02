@@ -55,7 +55,7 @@
        Änderungen, die letzten 12 bleiben) und auf Wunsch.
 ======================================================================== */
 
-var SKRIPT_VERSION = "2.4";
+var SKRIPT_VERSION = "2.5";
 var WORT_VERKAUF = "";
 var WORT_KASSE   = "";
 var WORT_ADMIN   = "";
@@ -206,7 +206,7 @@ function aktion(inhalt, ctx, a) {
       if (!darf(r, "abschluss")) return NEIN("Abschluss");
       return abschlussSetzen(inhalt, ctx, a);
     case "bestellung":
-      if (!(r === "order" || r === "kueche" || r === "kasse" || r === "admin")) return NEIN("Bestellung");
+      if (!(r === "order" || r === "kueche" || r === "kasse" || r === "admin" || r === "verkauf")) return NEIN("Bestellung");
       return bestellung(inhalt, ctx, a);
     case "artikel":
       if (!darf(r, "artikel")) return NEIN("Artikel");
@@ -511,6 +511,12 @@ function buchungAnnehmen(inhalt, ctx, x, geraetId) {
     return annehmen(inhalt, ctx, x, null);
   }
 
+  /* Bestellposten, die diese Abbuchung bezahlt: nur gültig, wenn noch unbezahlt und die Summe stimmt (so zahlt kein zweites Gerät denselben Posten) */
+  if (x.best !== undefined) {
+    var bf = bestPruefen(inhalt, x);
+    if (bf) return { st: "abgelehnt", grund: bf, code: "bezahlt" };
+  }
+
   /* Karte prüfen */
   if (!karte) {
     if (x.art === "auf") {
@@ -543,20 +549,50 @@ function buchungAnnehmen(inhalt, ctx, x, geraetId) {
       return { st: "abgelehnt", grund: "Zu wenig Guthaben", code: "guthaben", saldo: saldo, fehlt: -nach };
     }
   }
-  return annehmen(inhalt, ctx, x, ueber ? { ueber: true } : null);
+  var erg = annehmen(inhalt, ctx, x, ueber ? { ueber: true } : null);
+  if (erg.st === "ok" && x.best) bestMarkieren(inhalt, x);
+  return erg;
 }
 
 function annehmen(inhalt, ctx, x, extra) {
   var b = {};
-  var felder = ["id", "karte", "cent", "art", "zeit", "geraet", "wer", "ref", "stapel", "zu", "n", "k", "off", "an", "mig", "nach", "pos"];
+  var felder = ["id", "karte", "cent", "art", "zeit", "geraet", "wer", "ref", "stapel", "zu", "n", "k", "off", "an", "mig", "nach", "pos", "best"];
   felder.forEach(function (f) { if (x[f] !== undefined) b[f] = x[f]; });
   if (extra) for (var k in extra) b[k] = extra[k];
   if (b.pos !== undefined) { var pos = posPruefen(b); if (pos) b.pos = pos; else delete b.pos; }
+  if (b.best !== undefined) { b.best = b.best.map(function (r) { return { o: r.o, i: r.i }; }); }
   b.s = ++inhalt.seq;
   b.sz = ctx.jetzt;
   inhalt.daten.buchungen.push(b);
   if (b.ueber) vermerk(inhalt, "ueberziehung", b.geraet, "Offline gebuchte Abbuchung überzieht die Karte " + b.karte, { id: b.id });
   return { st: "ok", s: b.s, ueber: !!b.ueber, saldo: salden(inhalt)[b.karte] || 0 };
+}
+
+function bestellFinden(inhalt, id) { var B = inhalt.bestellungen; for (var i = 0; i < B.length; i++) if (B[i].id === id) return B[i]; return null; }
+function bestPruefen(inhalt, x) {
+  if (x.art !== "ab") return "Bestellposten gehören nur zu Abbuchungen";
+  if (!Array.isArray(x.best) || !x.best.length || x.best.length > 120) return "Die Postenliste ist ungültig";
+  var summe = 0, gesehen = {};
+  for (var k = 0; k < x.best.length; k++) {
+    var r = x.best[k];
+    if (!r || typeof r.o !== "string" || !(r.i >= 0 && r.i === Math.floor(r.i))) return "Ein Posten ist ungültig";
+    var key = r.o + "#" + r.i; if (gesehen[key]) return "Ein Posten steht doppelt"; gesehen[key] = 1;
+    var o = bestellFinden(inhalt, r.o);
+    if (!o || o.x) return "Die Bestellung gibt es nicht mehr";
+    var pz = o.pos[r.i]; if (!pz) return "Ein Posten ist unbekannt";
+    if (pz.b) return "Ein Posten ist schon bezahlt";
+    var p = typeof pz.p === "number" ? pz.p : r.p;
+    if (!(p >= 0 && p <= 1000000 && p === Math.floor(p))) return "Für einen Posten fehlt der Preis";
+    summe += p * pz.a;
+  }
+  if (summe !== -x.cent) return "Die Summe der Posten stimmt nicht mit dem Betrag überein";
+  return "";
+}
+function bestMarkieren(inhalt, x) {
+  x.best.forEach(function (r) { var o = bestellFinden(inhalt, r.o); if (o && o.pos[r.i]) { o.pos[r.i].b = x.id; o.s = ++inhalt.bsq; } });
+}
+function bestLoesen(inhalt, ziel) {
+  ziel.best.forEach(function (r) { var o = bestellFinden(inhalt, r.o); if (o && o.pos[r.i] && o.pos[r.i].b === ziel.id) { delete o.pos[r.i].b; o.s = ++inhalt.bsq; } });
 }
 
 /* Artikel einer Abbuchung: nur gültig, wenn die Summe genau zum Betrag passt; sonst wird die Liste weggelassen, die Buchung bleibt */
@@ -590,7 +626,8 @@ function artikelSetzen(inhalt, ctx, a) {
 var BEST_GRUPPEN = { G: "Getränke", S: "Speisen" };
 function bestellung(inhalt, ctx, a) {
   var r = ctx.rolle, B = inhalt.bestellungen, was = a.was, jetzt = ctx.jetzt;
-  var kannAufnehmen = r !== "kueche", kannStatus = r !== "order";
+  var kannAufnehmen = r !== "kueche" && r !== "verkauf", kannStatus = r !== "order" && r !== "verkauf";
+  if (r === "verkauf" && was !== "liste") return NEIN("Bestellung");
   function liste(seit, extra) {
     var out = { ok: true, bestellungen: B.filter(function (o) { return o.s > seit; }), cursor: inhalt.bsq, epoche: inhalt.daten.epoche || 0,
                 artikel: inhalt.einst.artikel || [], serverZeit: jetzt };
@@ -618,6 +655,8 @@ function bestellung(inhalt, ctx, a) {
       var x = pos[i], g = x && x.g;
       if (!x || typeof x.n !== "string" || !x.n.trim() || x.n.length > 24 || !(x.a >= 1 && x.a <= 99) || x.a !== Math.floor(x.a) || (g !== "G" && g !== "S")) return { fehler: "Eine Position ist ungültig." };
       var p = { n: x.n.trim(), a: x.a, g: g }; if (x.w) p.w = String(x.w).slice(0, 40);
+      if (x.p !== undefined && x.p !== null) { if (!(x.p >= 0 && x.p <= 1000000) || x.p !== Math.floor(x.p)) return { fehler: "Ein Preis ist ungültig." }; p.p = x.p; }
+      p.f = 0;
       sauber.push(p); st[g] = "neu"; zt[g] = jetzt;
     }
     if (B.length >= 3000) return { fehler: "Zu viele Bestellungen in diesem Abend." };
@@ -632,7 +671,29 @@ function bestellung(inhalt, ctx, a) {
     if (!ziel.st[gr] || !{ neu: 1, arbeit: 1, fertig: 1, serviert: 1 }[neu]) return { fehler: "Ungültiger Status" };
     if (ziel.x) return { fehler: "Diese Bestellung ist storniert." };
     if (!kannStatus && !(neu === "serviert" && ziel.st[gr] === "fertig")) return NEIN("Status ändern");
-    if (ziel.st[gr] !== neu) { ziel.st[gr] = neu; ziel.zt[gr] = jetzt; ziel.s = ++inhalt.bsq; ctx.geaendert = true; }
+    /* Die Gruppenknöpfe wirken auch auf die Posten: „fertig“ hakt alle ab, „neu“ nimmt alle Haken weg */
+    if (neu === "fertig" || neu === "serviert") ziel.pos.forEach(function (q) { if (q.g === gr && !q.f) q.f = jetzt; });
+    if (neu === "neu") ziel.pos.forEach(function (q) { if (q.g === gr) q.f = 0; });
+    if (ziel.st[gr] !== neu) { ziel.st[gr] = neu; ziel.zt[gr] = jetzt; }
+    ziel.s = ++inhalt.bsq; ctx.geaendert = true;
+    return { ok: true, bestellung: ziel, cursor: inhalt.bsq };
+  }
+  if (was === "posten") {
+    if (!kannStatus) return NEIN("Posten abhaken");
+    if (!ziel) return { fehler: "Bestellung unbekannt" };
+    if (ziel.x) return { fehler: "Diese Bestellung ist storniert." };
+    var gp = a.gruppe; if (!ziel.st[gp]) return { fehler: "Ungültige Gruppe" };
+    var liste = Array.isArray(a.indices) ? a.indices : [], fertig = !!a.fertig, geaendertP = false;
+    ziel.pos.forEach(function (q, k) {
+      if (q.g !== gp || !(a.alle || liste.indexOf(k) >= 0)) return;
+      var neuF = fertig ? (q.f || jetzt) : 0; if ((q.f || 0) !== neuF) { q.f = neuF; geaendertP = true; }
+    });
+    if (geaendertP) {
+      var gruppe = ziel.pos.filter(function (q) { return q.g === gp; }), nF = gruppe.filter(function (q) { return q.f; }).length;
+      var abgeleitet = nF === gruppe.length ? "fertig" : (nF > 0 ? "arbeit" : "neu");
+      if (ziel.st[gp] !== "serviert" && ziel.st[gp] !== abgeleitet) { ziel.st[gp] = abgeleitet; ziel.zt[gp] = jetzt; }
+      ziel.s = ++inhalt.bsq; ctx.geaendert = true;
+    }
     return { ok: true, bestellung: ziel, cursor: inhalt.bsq };
   }
   if (was === "storno") {
@@ -670,7 +731,9 @@ function stornoAnnehmen(inhalt, ctx, x, idx, geraetId) {
     if (!(x.erzwingen && darf(ctx.rolle, "rueckbuchen"))) return { st: "abgelehnt", grund: "Das Guthaben reicht für die Rücknahme nicht", code: "guthaben", saldo: saldo };
     extra = { ueber: true };
   }
-  return annehmen(inhalt, ctx, gegen, extra);
+  var sg = annehmen(inhalt, ctx, gegen, extra);
+  if (sg.st === "ok" && ziel.best) bestLoesen(inhalt, ziel);
+  return sg;
 }
 
 

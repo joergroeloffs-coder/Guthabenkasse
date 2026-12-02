@@ -69,6 +69,11 @@ body.anzeige{background:#14231a;color:var(--papier)}body.anzeige main{padding:10
 #einrichtMeldung{color:var(--ziegel);font-size:14px;min-height:1.2em}
 .funktionen{display:flex;gap:6px}.funktionen label{flex:1;border:1px solid var(--linie);border-radius:8px;padding:10px;font-size:15px;display:flex;gap:6px;align-items:flex-start}.funktionen input{width:auto;margin-top:3px}
 .nb{font-size:13px;color:var(--grau)}
+.posten{display:flex;gap:9px;align-items:flex-start;padding:5px 0;cursor:pointer}
+.posten .kast{flex:0 0 26px;height:26px;border:2px solid var(--watt);border-radius:6px;text-align:center;line-height:21px;font-weight:700;color:#fff;background:#fff}
+.posten.f .kast{background:var(--watt)}.posten.f .txt{text-decoration:line-through;opacity:.55}
+.posten .txt{flex:1;line-height:1.3}.bez{font-size:12px;font-weight:700;color:var(--watt);margin-left:6px}.fort{font-size:13px;color:var(--grau);font-weight:600}
+.leseposten.f .txt{opacity:.55}.leseposten .haken{width:20px;color:var(--watt);font-weight:700}
 </style>
 </head>
 <body>
@@ -171,6 +176,18 @@ function meine(o) { return !cfg.name || String(o.wer || "").toLowerCase() === cf
 function gruppen(o) { return Object.keys(o.st || {}).sort(); }   /* G (Getränke) vor S (Speisen) */
 function offen(o) { return !o.x && gruppen(o).some(function (g) { return o.st[g] !== "serviert"; }); }
 function posVon(o, g) { return (o.pos || []).filter(function (p) { return p.g === g; }); }
+function fortschritt(o, g) { var l = posVon(o, g), n = l.filter(function (p) { return p.f; }).length; return n + " von " + l.length; }
+/* Posten einer Gruppe: in der Anzeige zum Abhaken, bei der Bedienung nur mit Haken */
+function postenHtml(o, g, abhaken) {
+  var h = "";
+  (o.pos || []).forEach(function (p, i) {
+    if (p.g !== g) return;
+    var txt = '<b>' + p.a + '×</b> ' + esc(p.n) + (p.w ? ' <em>' + esc(p.w) + '</em>' : '') + (p.b ? '<span class="bez">bezahlt</span>' : '');
+    if (abhaken) h += '<div class="posten' + (p.f ? ' f' : '') + '" data-pidx="' + i + '" data-id="' + esc(o.id) + '" data-g="' + g + '"><span class="kast">' + (p.f ? '✓' : '') + '</span><span class="txt">' + txt + '</span></div>';
+    else h += '<div class="pos leseposten' + (p.f ? ' f' : '') + '" style="display:flex"><span class="haken">' + (p.f ? '✓' : '') + '</span><span class="txt">' + txt + '</span></div>';
+  });
+  return h;
+}
 function posHtml(l) { return l.map(function (p) { return '<div class="pos"><b>' + p.a + '×</b> ' + esc(p.n) + (p.w ? ' <em>' + esc(p.w) + '</em>' : '') + '</div>'; }).join(""); }
 var STATUS_TEXT = {neu: "neu", arbeit: "in Arbeit", fertig: "fertig", serviert: "serviert"};
 function banner(t, art) { var b = $("meldung"); if (!b) return; b.className = "banner " + (art || "ok"); b.textContent = t; b.classList.remove("hide"); }
@@ -202,21 +219,25 @@ function zeichneNeu() {
 function korbZeichnen() {
   var k = $("korb"); if (!k) return;
   k.innerHTML = korb.length ? korb.map(function (x, i) {
-    return '<div class="zeile"><div class="name"><b>' + esc(x.n) + '</b> <span class="nb">' + GRUPPEN[x.g] + '</span>' + (x.w ? '<small>' + esc(x.w) + '</small>' : '') + '</div>' +
+    return '<div class="zeile"><div class="name"><b>' + esc(x.n) + '</b> <span class="nb">' + GRUPPEN[x.g] + '</span>' + (x.w ? '<small>' + esc(x.w) + '</small>' : '') + (typeof x.p === "number" ? '<span class="nb"> · ' + euroText(x.p * x.a) + '</span>' : '') + '</div>' +
       '<div class="mp"><button data-minus="' + i + '">−</button><b>' + x.a + '</b><button data-plus="' + i + '">+</button></div><button class="knopf klein hell" data-wunsch="' + i + '">Wunsch</button></div>';
   }).join("") : '<div class="leer">Artikel antippen, um sie zur Bestellung zu legen.</div>';
-  var s = $("sendenKnopf"); s.disabled = !korb.length; s.textContent = korb.length ? "Bestellung senden (" + korbSumme() + ")" : "Bestellung senden";
+  var s = $("sendenKnopf"); s.disabled = !korb.length; s.textContent = korb.length ? "Bestellung senden (" + korbSumme() + (korbWert() ? " · " + euroText(korbWert()) : "") + ")" : "Bestellung senden";
 }
-function korbHinzu(n, g, w) {
+function korbHinzu(n, g, w, p) {
   var v = korb.filter(function (x) { return x.n === n && (x.w || "") === (w || ""); })[0];
-  if (v) v.a++; else korb.push({n: n, g: g, a: 1, w: w || ""});
+  if (v) v.a++; else korb.push({n: n, g: g, a: 1, w: w || "", p: p});
 }
+function preisVon(n) { var l = daten.artikel || []; for (var i = 0; i < l.length; i++) if (l[i].n === n) return l[i].p; return undefined; }
+function euroText(c) { return (c / 100).toFixed(2).replace(".", ",") + " €"; }
+function preisEingabe(t) { var z = parseFloat(String(t).replace(/\s|€/g, "").replace(",", ".")); return isFinite(z) && z >= 0 ? Math.round(z * 100) : NaN; }
+function korbWert() { return korb.reduce(function (s, x) { return s + (x.p || 0) * x.a; }, 0); }
 function bestellungSenden() {
   tisch = ($("tischFeld") ? $("tischFeld").value : tisch).trim(); notiz = ($("notizFeld") ? $("notizFeld").value : notiz).trim();
   if (!tisch) { banner("Bitte Tisch oder Bezeichnung eintragen.", "warn"); if ($("tischFeld")) $("tischFeld").focus(); return; }
   if (!korb.length) return;
   var o = {id: "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), tisch: tisch, notiz: notiz,
-    pos: korb.map(function (x) { var p = {n: x.n, a: x.a, g: x.g}; if (x.w) p.w = x.w; return p; })};
+    pos: korb.map(function (x) { var p = {n: x.n, a: x.a, g: x.g}; if (x.w) p.w = x.w; if (typeof x.p === "number") p.p = x.p; return p; })};
   ausgang.push(o); ausSichern();
   var t = tisch; korb = []; tisch = ""; notiz = "";
   gesendetHinweis = "Bestellung für „" + t + "“ wird gesendet …";
@@ -240,7 +261,7 @@ function zeichneListe() {
       var kann = gruppen(o).every(function (g) { return o.st[g] === "neu"; });
       return '<div class="karte"><div class="kopfz"><b>' + esc(o.tisch) + '</b><span>#' + o.nr + ' · ' + zeit(o.zeit) + ' · ' + vor(o.zeit) + (o.wer ? ' · ' + esc(o.wer) : '') + '</span></div>' +
         (o.notiz ? '<div class="notiz">' + esc(o.notiz) + '</div>' : '') +
-        gruppen(o).map(function (g) { return '<div class="gr"><div class="titel"><b>' + GRUPPEN[g] + '</b><span class="st ' + o.st[g] + '">' + STATUS_TEXT[o.st[g]] + '</span>' + aktionenHtml(o, g) + '</div>' + posHtml(posVon(o, g)) + '</div>'; }).join("") +
+        gruppen(o).map(function (g) { return '<div class="gr"><div class="titel"><b>' + GRUPPEN[g] + '</b><span class="st ' + o.st[g] + '">' + STATUS_TEXT[o.st[g]] + '</span><span class="fort">' + fortschritt(o, g) + '</span>' + aktionenHtml(o, g) + '</div>' + postenHtml(o, g, false) + '</div>'; }).join("") +
         (kann && offen(o) ? '<div class="gr"><button class="knopf klein rot" data-storno="' + esc(o.id) + '">Bestellung stornieren</button></div>' : '') + '</div>';
     }).join("") : '<p class="leer">Keine Bestellungen.</p>');
 }
@@ -264,12 +285,20 @@ function zeichneAnzeige() {
     return '<div class="ticket ' + alter + (fertigAlle(o) ? ' fertig' : '') + (markiere && jetzt() - o.zeit < 8000 ? ' neu' : '') + '"><div class="kopfz"><b>' + esc(o.tisch) + '</b><span>#' + o.nr + ' · ' + zeit(o.zeit) + ' · ' + vor(o.zeit) + '</span></div>' +
       (o.notiz ? '<div class="notiz">' + esc(o.notiz) + '</div>' : '') +
       gs.map(function (g) {
-        var s = o.st[g], knopf = s === "neu" ? ['arbeit', 'Anfangen', ''] : s === "arbeit" ? ['fertig', 'Fertig', 'gelb'] : s === "fertig" ? ['serviert', 'Abgeholt', 'hell'] : null;
+        var s = o.st[g], knopf = s === "neu" ? ['arbeit', 'Anfangen', ''] : s === "arbeit" ? ['fertig', 'Alles fertig', 'gelb'] : s === "fertig" ? ['serviert', 'Abgeholt', 'hell'] : null;
         var zurueck = s === "arbeit" ? "neu" : s === "fertig" ? "arbeit" : null;
-        return '<div class="gr"><div class="titel"><b>' + (f === "alle" ? GRUPPEN[g] : "") + '</b><span class="st ' + s + '">' + STATUS_TEXT[s] + '</span>' + (zurueck ? '<button class="knopf klein hell" data-st="' + zurueck + '" data-id="' + esc(o.id) + '" data-g="' + g + '" title="zurück">↶</button>' : '') + '</div>' + posHtml(posVon(o, g)) +
+        return '<div class="gr"><div class="titel"><b>' + (f === "alle" ? GRUPPEN[g] : "") + '</b><span class="st ' + s + '">' + STATUS_TEXT[s] + '</span><span class="fort">' + fortschritt(o, g) + '</span>' + (zurueck ? '<button class="knopf klein hell" data-st="' + zurueck + '" data-id="' + esc(o.id) + '" data-g="' + g + '" title="zurück">↶</button>' : '') + '</div>' + postenHtml(o, g, s !== "serviert") +
           (knopf && s !== "serviert" ? '<button class="knopf aktion ' + knopf[2] + '" data-st="' + knopf[0] + '" data-id="' + esc(o.id) + '" data-g="' + g + '">' + knopf[1] + '</button>' : '') + '</div>';
       }).join("") + '</div>';
   }).join("") + '</div>' : '<div id="leerhinweis">Keine offenen Bestellungen</div>';
+}
+function postenSetzen(id, g, i, fertig) {
+  var o = daten.orders[id]; if (!o || !o.pos[i]) return;
+  var alt = o.pos[i].f, altSt = o.st[g]; o.pos[i].f = fertig ? (alt || jetzt()) : 0;
+  var gr = o.pos.filter(function (p) { return p.g === g; }), nF = gr.filter(function (p) { return p.f; }).length;
+  if (o.st[g] !== "serviert") o.st[g] = nF === gr.length ? "fertig" : (nF > 0 ? "arbeit" : "neu");
+  zeichneAlles();
+  api({was: "posten", id: id, gruppe: g, indices: [i], fertig: fertig}).then(function (a) { if (a.fehler) { o.pos[i].f = alt; o.st[g] = altSt; banner(a.fehler, "warn"); } else if (a.bestellung) daten.orders[id] = a.bestellung; zeichneAlles(); }, function () { o.pos[i].f = alt; o.st[g] = altSt; zeichneAlles(); banner("Keine Verbindung – nicht geändert.", "warn"); });
 }
 function statusSetzen(id, g, st) {
   var o = daten.orders[id]; if (!o) return;
@@ -316,12 +345,17 @@ document.addEventListener("click", function (e) {
   if (t.getAttribute("data-tisch") !== null && t.getAttribute("data-tisch") !== undefined && $("tischFeld")) { $("tischFeld").value = t.getAttribute("data-tisch"); tisch = t.getAttribute("data-tisch"); return; }
   if (t.getAttribute("data-gr")) { if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; gruppeZeigen = t.getAttribute("data-gr"); zeichneNeu(); return; }
   if (t.getAttribute("data-art") !== null && t.getAttribute("data-art") !== undefined && t.parentNode.className === "raster") {
-    korbHinzu(t.getAttribute("data-art"), gruppeZeigen, ""); if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; zeichneNeu(); return;
+    korbHinzu(t.getAttribute("data-art"), gruppeZeigen, "", preisVon(t.getAttribute("data-art"))); if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; zeichneNeu(); return;
   }
   if (t.getAttribute("data-plus") !== null && t.hasAttribute("data-plus")) { korb[Number(t.getAttribute("data-plus"))].a++; korbZeichnen(); return; }
   if (t.hasAttribute("data-minus")) { var i = Number(t.getAttribute("data-minus")); if (--korb[i].a <= 0) korb.splice(i, 1); zeichneNeu(); return; }
   if (t.hasAttribute("data-wunsch")) { var x = korb[Number(t.getAttribute("data-wunsch"))], w = prompt("Wunsch zu „" + x.n + "“ (zum Beispiel ohne Zwiebeln):", x.w || ""); if (w !== null) { x.w = w.trim().slice(0, 40); var gleich = korb.filter(function (y) { return y !== x && y.n === x.n && y.w === x.w; })[0]; if (gleich) { gleich.a += x.a; korb.splice(korb.indexOf(x), 1); } zeichneNeu(); } return; }
-  if (t.id === "sonstiges") { var n = prompt("Name des Artikels:"); if (n && n.trim()) { korbHinzu(n.trim().slice(0, 24), gruppeZeigen, ""); if ($("tischFeld")) tisch = $("tischFeld").value; zeichneNeu(); } return; }
+  if (t.id === "sonstiges") {
+    var n = prompt("Name des Artikels:"); if (!n || !n.trim()) return;
+    var pr = prompt("Preis von „" + n.trim() + "“ in Euro (zum Beispiel 3,50):"); var cent = pr === null ? NaN : preisEingabe(pr);
+    if (!(cent >= 0)) { banner("Ohne Preis lässt sich der Tisch später nicht abrechnen. Bitte noch einmal mit Preis.", "warn"); return; }
+    korbHinzu(n.trim().slice(0, 24), gruppeZeigen, "", cent); if ($("tischFeld")) tisch = $("tischFeld").value; zeichneNeu(); return;
+  }
   if (t.id === "sendenKnopf") { bestellungSenden(); return; }
   if (t.id === "meineAlle") { alleZeigen = !alleZeigen; zeichneListe(); return; }
   if (t.hasAttribute("data-storno")) { if (confirm("Bestellung wirklich stornieren?")) api({was: "storno", id: t.getAttribute("data-storno")}).then(function (a) { if (a.fehler) banner(a.fehler, "warn"); else abgleichen(); }, function () { banner("Keine Verbindung.", "warn"); }); return; }
@@ -329,6 +363,11 @@ document.addEventListener("click", function (e) {
   if (t.hasAttribute("data-filter")) { cfg.filter = t.getAttribute("data-filter"); sichern(); zeichneAnzeige(); return; }
   if (t.id === "ton") { cfg.ton = !cfg.ton; sichern(); $("ton").textContent = cfg.ton ? "🔔" : "🔕"; if (cfg.ton) piep("fertig"); return; }
   if (t.id === "voll") { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (er) {} return; }
+});
+document.addEventListener("click", function (e) {
+  var d = e.target.closest ? e.target.closest(".posten") : null; if (!d) return;
+  var o = daten.orders[d.getAttribute("data-id")], i = Number(d.getAttribute("data-pidx")); if (!o || !o.pos[i]) return;
+  postenSetzen(d.getAttribute("data-id"), d.getAttribute("data-g"), i, !o.pos[i].f);
 });
 var tipps = [];
 $("titel").addEventListener("click", function () {

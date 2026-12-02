@@ -17,6 +17,8 @@ const szenen = [
   ['Abend abschließen', 'Am Ende „Abend abschließen“ ausführen, danach Karte abfragen', 'Guthaben bleibt, Abrechnung beginnt neu'],
   ['Bestellung aufnehmen', 'Am Handy Tisch eintragen, Getränke und Speisen mit einem Wunsch bestellen', 'Ticket erscheint auf der Anzeige mit Ton, Wunsch gut lesbar'],
   ['Bestellung abarbeiten', 'Theke: Getränke Anfangen → Fertig. Küche: Speisen. Bedienung: Serviert', 'Bedienung hört „fertig“, Status stimmt je Gruppe'],
+  ['Posten abhaken', 'Küche: Posten einzeln antippen, bis alle fertig sind', 'Fortschritt wächst („2 von 5“), am Ende Gruppe fertig'],
+  ['Tisch abrechnen', 'Verkaufsgerät, Reiter Tische: Tisch öffnen, einen Posten abwählen, mit Karte abbuchen. Dann ein zweites Gerät dieselben Posten versuchen lassen', 'Summe stimmt, Posten sind bezahlt, Rest bleibt offen; das zweite Gerät wird abgelehnt'],
   ['Bestellung ohne Verbindung', 'Am Handy WLAN aus, bestellen, WLAN an. Eine Bestellung stornieren, bevor die Küche anfängt', 'Bestellung kommt später an, Storno klappt'],
 ].map((s, i) => zeile(i + 1, s[0] + ': ' + s[1], s[2])).join('');
 const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Probefest-Plan Guthabenkasse</title><style>

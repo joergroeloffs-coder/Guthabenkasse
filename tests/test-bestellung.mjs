@@ -33,7 +33,7 @@ await K.evaluate(() => { window.__piep = []; var o = piep; piep = function (a) {
 await B.evaluate(() => { window.__piep = []; piep = function (a) { window.__piep.push(a); }; });
 // Bestellung aufnehmen
 await B.click('[data-art="Bier 0,3 l"]'); await B.click('[data-art="Bier 0,3 l"]'); await B.click('[data-gr="S"]'); await B.click('[data-art="Schnitzel"]');
-t('Korb zeigt 3 Positionen', (await B.textContent('#sendenKnopf')).includes('(3)'), await B.textContent('#sendenKnopf'));
+t('Korb zeigt 3 Positionen', (await B.textContent('#sendenKnopf')).includes('(3 · 22,10'), await B.textContent('#sendenKnopf'));
 await B.evaluate(() => { window.prompt = () => 'ohne Zwiebeln'; }); await B.click('[data-wunsch="1"]');
 t('Wunsch am Schnitzel', (await B.textContent('#korb')).includes('ohne Zwiebeln'));
 await B.click('#sendenKnopf'); await w(B, 200);
@@ -51,6 +51,22 @@ await K.screenshot({ path: '/tmp/best-anzeige.png' });
 // Filter Getränke
 await K.click('[data-filter="G"]');
 t('Filter Getränke: kein Schnitzel', await K.evaluate(() => { const x = document.getElementById('tickets').textContent; return x.includes('Bier') && !x.includes('Schnitzel'); }));
+// Einzelne Posten abhaken (Fortschritt)
+srv.post('or', { aktion: 'bestellung', was: 'neu', id: 'o-posten-1', tisch: 'Tisch 20', wer: 'Anna', pos: [{ n: 'Bier', a: 1, g: 'G', p: 380 }, { n: 'Cola', a: 2, g: 'G', p: 300 }, { n: 'Wasser', a: 1, g: 'G', p: 250 }] });
+await K.evaluate(() => abgleichen()); await w(K, 700);
+t('Ticket zeigt Kästchen je Posten und Fortschritt „0 von 3“', await K.evaluate(() => { const x = [...document.querySelectorAll('.ticket')].find(e => e.textContent.includes('Tisch 20')); return !!x && x.querySelectorAll('.posten').length === 3 && x.textContent.includes('0 von 3'); }));
+const post = n => K.locator('.ticket:has-text("Tisch 20") .posten').nth(n);
+await post(0).click(); await w(K, 600);
+let o20 = () => srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen.find(o => o.id === 'o-posten-1');
+t('Erster Haken: Posten fertig, Gruppe in Arbeit, „1 von 3“', o20().pos[0].f > 0 && o20().st.G === 'arbeit' && (await K.textContent('.ticket:has-text("Tisch 20")')).includes('1 von 3'));
+await post(1).click(); await w(K, 600); await post(2).click(); await w(K, 600);
+t('Alle abgehakt: Gruppe fertig', o20().st.G === 'fertig' && (await K.textContent('.ticket:has-text("Tisch 20")')).includes('3 von 3'));
+await post(2).click(); await w(K, 600);
+t('Haken wieder weg: Gruppe wieder in Arbeit', o20().st.G === 'arbeit' && o20().pos[2].f === 0);
+await B.evaluate(() => { reiter = 'liste'; modusSetzen(); abgleichen(); }); await w(B, 800);
+t('Bedienung sieht die Haken und den Fortschritt', await B.evaluate(() => { const k = [...document.querySelectorAll('.karte')].find(e => e.textContent.includes('Tisch 20')); return !!k && k.querySelectorAll('.leseposten.f').length === 2 && k.textContent.includes('2 von 3'); }));
+await B.evaluate(() => { reiter = 'neu'; modusSetzen(); });
+srv.post('ka', { aktion: 'bestellung', was: 'storno', id: 'o-posten-1' }); await K.evaluate(() => abgleichen()); await w(K, 600);
 await K.click('.aktion'); await w(K, 600);
 L = srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen;
 t('Getränke in Arbeit, Speisen noch neu', L[0].st.G === 'arbeit' && L[0].st.S === 'neu', JSON.stringify(L[0].st));
@@ -71,7 +87,7 @@ steuer.offline = true; await B.evaluate(() => { reiter = 'neu'; gruppeZeigen = '
 await B.click('[data-art="Cola"]'); await B.fill('#tischFeld', 'Bar'); await B.click('#sendenKnopf'); await w(B, 1800);
 t('Offline: Bestellung wartet', await B.evaluate(() => ausgang.length === 1) && (await B.textContent('#haupt')).includes('warten auf die Verbindung'));
 steuer.offline = false; await B.evaluate(() => abgleichen()); await w(B, 1200);
-t('Verbindung da: Bestellung kommt an', await B.evaluate(() => ausgang.length === 0) && srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen.length === 2);
+t('Verbindung da: Bestellung kommt an', await B.evaluate(() => ausgang.length === 0) && srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen.length === 3);
 // Stornieren
 await B.evaluate(() => { reiter = 'liste'; modusSetzen(); abgleichen(); }); await w(B, 700); await B.evaluate(() => { window.confirm = () => true; }); await B.click('[data-storno]'); await w(B, 1200);
 t('Stornierte Bestellung verschwindet beim Bedienen und Anzeigen', srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen.find(o => o.tisch === 'Bar').x > 0);
