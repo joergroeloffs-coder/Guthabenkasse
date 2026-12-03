@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const wurzel = new URL('../', import.meta.url).pathname;
 const lies = p => readFileSync(wurzel + p, 'utf8');
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const kern = lies('quelle/kern.html');
 const schicht = lies('quelle/v2-schicht.js');
 
@@ -23,6 +23,15 @@ div.rolle{overflow-x:auto}table.tab{width:100%;border-collapse:collapse;font-siz
 .artikelRaster .zahl{position:absolute;top:2px;right:4px;background:var(--messing);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
 .warenkorb{margin-top:6px;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:space-between}.warenkorb span{flex:1}
 .ohneZiffern .tasten,.ohneZiffern .schnell{display:none}
+.tGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tTile{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:74px;padding:8px 10px;border:2px solid var(--linieFein);background:#fff;border-radius:10px;text-align:left;cursor:pointer;color:var(--tinte);font:inherit}
+.tTile b{font-size:19px;line-height:1.1}.tTile span{font-size:13px;margin-top:3px;color:var(--muted)}
+.tTile.bereit{border-color:var(--watt);background:var(--wattHell,#E7F0EA)}.tTile.bereit span{color:var(--watt);font-weight:700}
+.tTile.wartet{border-color:var(--messingRand);background:var(--messingHell)}.tTile.frei{opacity:.55}
+.tChips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.tChips button{padding:8px 13px;border:1px solid var(--messingRand);background:#fff;color:var(--messing);border-radius:8px;font-weight:700;cursor:pointer}.tChips button[aria-pressed=true]{background:var(--messing);color:#fff}
+.tPos{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--linieFein)}.tPos:last-child{border-bottom:0}.tPos.nein{opacity:.55}
+.tStep{display:flex;align-items:center;gap:4px}.tStep button{width:38px;height:38px;border-radius:8px;border:1px solid var(--linie);background:#fff;font-size:20px;font-weight:700;cursor:pointer}.tStep b{min-width:24px;text-align:center;font-size:18px}
+.tKopf{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}.tKopf b{font-size:30px;line-height:1}
 details.mehr{margin-top:14px}details.mehr>summary{cursor:pointer;font-weight:600;padding:8px 0}
 @media print{#syncChip,#syncChip2{display:none}}
 `;

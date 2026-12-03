@@ -733,7 +733,7 @@ function abbuchenAusfuehren(nr, cent) {
       klingen("nein"); return false;
     }
     var verkauf = buchen(nr, -cent, "ab", null, null, true), tb = null;
-    if (wk.length && wkSumme() === cent) { verkauf.pos = wk.map(function (x) { return { n: x.n, p: x.p, a: x.a }; }); if (wkBest.length) verkauf.best = wkBest.map(function (r) { var c = { o: r.o, i: r.i }; if (r.p !== undefined) c.p = r.p; return c; }); }
+    if (wk.length && wkSumme() === cent) { verkauf.pos = wk.map(function (x) { return { n: x.n, p: x.p, a: x.a }; }); if (wkBest.length) verkauf.best = wkBest.map(function (r) { var c = { o: r.o, i: r.i, q: r.q }; if (r.p !== undefined) c.p = r.p; return c; }); if (wkTisch) verkauf.tisch = wkTisch; }
     if (anschreibenAn && vorher - cent < 0) verkauf.an = 1;
     if (tip > 0) { tb = buchen(nr, -tip, "trinkgeld", null, null, true); tb.zu = verkauf.id; if (verkauf.an) tb.an = 1; }
     return sichernBestaetigt().then(function (gespeichert) {
@@ -747,7 +747,7 @@ function abbuchenAusfuehren(nr, cent) {
         if (saldo(nr) < 0) begleichAnbieten("ab", nr);
         ergebnisAb(nr, cent, tip, notiz || (nichtGereicht ? _t("zum Aufrunden reichte das Guthaben nicht") : ""));
         klingen("ab"); erfahrungZaehlen();
-        $("abBetrag").value = ""; wkLeeren(); if (MODUS === "verkauf") setTimeout(tischeLaden, 1500); anschreibenAn = false; schreibHinweisZeigen(); rundeHinweisZeigen();
+        if (wkTisch) melden(tischTitel(wkTisch) + " abgerechnet: " + euro(cent)); $("abBetrag").value = ""; wkLeeren(); if (MODUS === "verkauf") setTimeout(tischeLaden, 1500); anschreibenAn = false; schreibHinweisZeigen(); rundeHinweisZeigen();
         ergebnisAbschluss("ab");
       };
       if (ohneAblage()) { zeigen(""); return true; }
@@ -968,7 +968,7 @@ function zeichneMeine() {
   var zeilen = eigene.slice(0, 12).map(function (b) {
     var kann = letzte && b.id === letzte.id && !zurueck[b.id] && (b.art === "ab" || b.art === "trinkgeld") && Date.now() - b.zeit < 110000;
     return '<div class="zeile"><span class="zeit">' + uhrzeit(b.zeit) + '</span><span>' + esc(namenText(b.art)) + (zurueck[b.id] ? ' <span class="muted">(zurückgenommen)</span>' : '') +
-      ' <span class="muted">· ' + esc(b.karte) + (b.s ? '' : ' · wartet') + '</span></span><span class="betrag">' + euro(b.cent) + '</span>' +
+      ' <span class="muted">· ' + esc(b.karte) + (b.tisch ? ' · ' + esc(tischTitel(b.tisch)) : '') + (b.s ? '' : ' · wartet') + '</span></span><span class="betrag">' + euro(b.cent) + '</span>' +
       (kann ? '<button class="knopf klein" data-zurueck="' + esc(b.id) + '">zurücknehmen</button>' : '') + '</div>';
   }).join("");
   var abgel = db.abgelehnt.filter(function (x) { return !x.gesehen; });
@@ -1040,7 +1040,7 @@ function geraeteTabelle() {
 
 function zeichneVerwaltung() {
   var e = document.getElementById("verwaltungInhalt"); if (!e) return;
-  if (document.activeElement && e.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#artikelEditor")) return;   /* nicht mitten im Tippen neu zeichnen */
+  if (document.activeElement && e.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#artikelEditor, #tischeEditor")) return;   /* nicht mitten im Tippen neu zeichnen */
   var b = verwaltungStand.bericht;
   var geh = b ? berichtHtmlV2(b) : '<p class="muted">„Auswerten“ holt die aktuellen Zahlen aus der Ablage.</p>';
   var abg = db.abgelehnt.filter(function (x) { return !x.gesehen; });
@@ -1049,7 +1049,7 @@ function zeichneVerwaltung() {
       '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf" id="vGastgeber">Zusammenfassung für den Gastgeber</button><button class="knopf" id="vGastgeberCsv">als Tabelle (CSV)</button></div>' +
       '<div id="vBericht" style="margin-top:12px">' + geh + '</div></div></div>' +
 
-    (MODUS === "terminal" ? artikelBearbeitenHtml() : '') +
+    (MODUS === "terminal" ? tischeBearbeitenHtml() + artikelBearbeitenHtml() : '') +
     '<details class="mehr" id="technikVerw"' + (verwaltungStand.technikOffen ? ' open' : '') + ' style="margin:14px 0"><summary>Technik: Geräte, Abgleich, Sicherungen, Erweitert</summary>' +
     '<div class="karte"><div class="titel"><h2>Abgleich und Geräte</h2></div><div class="inhalt">' +
       '<p id="statusZeile" class="muted" style="margin-top:0">' + esc(statusText()) + '</p>' + geraeteTabelle() +
@@ -1077,7 +1077,7 @@ function zeichneVerwaltung() {
       '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf" id="gEntfernen">Gerät aus der Liste entfernen</button><button class="knopf" id="vNeuLaden">Karten und Stand neu von der Ablage laden</button></div>' +
       '<p class="muted">„Neu laden“ verwirft wartende Kartenänderungen dieses Geräts und holt Karten und Buchungen frisch aus der Ablage. Noch nicht übertragene Buchungen bleiben erhalten.</p>' +
     '</div></div></details>';
-  zeichneEinstellungen(); artikelTextFuellen();
+  zeichneEinstellungen(); artikelTextFuellen(); tischeEditorZeichnen();
 }
 
 document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "technikVerw") verwaltungStand.technikOffen = e.target.open; }, true);
@@ -1130,7 +1130,8 @@ document.addEventListener("click", function (e) {
 });
 
 /* ======================= Verkauf: Tische abrechnen ======================= */
-var tische = { orders: {}, cursor: 0, epoche: null, artikel: [], offen: null, abgewaehlt: {}, preise: {}, filter: "" };
+var tische = { orders: {}, cursor: 0, epoche: null, artikel: [], plan: [], offen: null, menge: {}, preise: {}, preisText: {}, bereich: "", filter: "" };
+function tischTitel(n) { n = String(n); return /^tisch/i.test(n) ? n : (/^\d/.test(n) ? "Tisch " + n : n); }
 function tischeLaden() {
   if (!wolkeBereit()) return;
   if (tische.laedt) { tische.nochmal = true; return; }
@@ -1141,7 +1142,7 @@ function tischeLaden() {
     if (!a || !a.ok) { tische.fehler = (a && a.fehler) || "Keine Antwort"; zeichneTische(); danach(); return; }
     tische.fehler = ""; if (a.reset) tische.orders = {};
     (a.bestellungen || []).forEach(function (o) { tische.orders[o.id] = o; });
-    tische.cursor = a.cursor; tische.epoche = a.epoche; tische.artikel = a.artikel || [];
+    tische.cursor = a.cursor; tische.epoche = a.epoche; tische.artikel = a.artikel || []; tische.plan = a.tische || [];
     zeichneTische(); danach();
   }, function (f) { tische.fehler = String(f && f.message || f); zeichneTische(); danach(); });
 }
@@ -1150,74 +1151,112 @@ function tischPreis(o, p) {
   var l = tische.artikel || []; for (var i = 0; i < l.length; i++) if (l[i].n === p.n) return l[i].p;
   var e = tische.preise[o.id + "#" + o.pos.indexOf(p)]; return typeof e === "number" ? e : undefined;
 }
+/* Alle Tische: die geplanten (Verwaltung) und die mit offenen Posten; je Tisch die noch nicht bezahlte Menge */
 function tischeGruppiert() {
-  var g = {};
+  var g = {}, reihenfolge = [];
+  var holen = function (name, bereich) { var key = String(name).trim().toLowerCase(); if (!g[key]) { g[key] = { key: key, name: name, bereich: bereich || "", offene: [], bezahlt: 0, erste: 0 }; reihenfolge.push(key); } else if (bereich && !g[key].bereich) g[key].bereich = bereich; return g[key]; };
+  (tische.plan || []).forEach(function (b) { (b.t || []).forEach(function (n) { holen(n, b.n); }); });
   Object.keys(tische.orders).map(function (k) { return tische.orders[k]; }).filter(function (o) { return !o.x; }).sort(function (a, b) { return a.zeit - b.zeit; }).forEach(function (o) {
-    var key = String(o.tisch).trim().toLowerCase(), t = g[key] || (g[key] = { key: key, name: o.tisch, offene: [], bezahlt: 0, erste: o.zeit });
-    o.pos.forEach(function (p, i) { if (p.b) t.bezahlt++; else t.offene.push({ o: o, p: p, i: i }); });
+    var t = holen(o.tisch, "");
+    o.pos.forEach(function (p, i) { var rest = p.a - (p.bez || 0); t.bezahlt += p.bez || 0; if (rest > 0) { t.offene.push({ o: o, p: p, i: i, rest: rest, serviert: o.st[p.g] === "serviert" }); if (!t.erste) t.erste = o.zeit; } });
   });
-  return Object.keys(g).map(function (k) { return g[k]; }).filter(function (t) { return t.offene.length; }).sort(function (a, b) { return a.erste - b.erste; });
+  return reihenfolge.map(function (k) { return g[k]; });
 }
+function tischSumme(t) { var summe = 0, fehlt = 0, wartet = 0; t.offene.forEach(function (q) { if (!q.serviert) { wartet += q.rest; return; } var p = tischPreis(q.o, q.p); if (p === undefined) fehlt++; else summe += p * q.rest; }); return { summe: summe, fehlt: fehlt, wartet: wartet }; }
 function zeichneTische(erzwingen) {
   var e = document.getElementById("tischeInhalt"); if (!e) return;
   if (!erzwingen && document.activeElement && document.activeElement.closest && document.activeElement.closest("#tischeInhalt") && /^INPUT$/.test(document.activeElement.tagName)) return;
-  var liste = tischeGruppiert(), t = tische.offen && liste.filter(function (x) { return x.key === tische.offen; })[0];
+  var alle = tischeGruppiert(), t = tische.offen && alle.filter(function (x) { return x.key === tische.offen; })[0];
   var kopf = '<div class="reihe umbruch" style="margin-bottom:8px"><span class="muted">' + (tische.fehler ? '⚠ ' + esc(tische.fehler) : (wolkeBereit() ? 'Aktuell von der Ablage' : 'Keine Ablage')) + '</span><button class="knopf klein" data-tneu="1" style="margin-left:auto">Aktualisieren</button></div>';
   if (!t) {
     tische.offen = null;
-    e.innerHTML = kopf + '<div class="karte"><div class="titel"><h2>Offene Tische</h2></div><div class="inhalt">' +
-      '<input id="tischFilter" placeholder="Tisch suchen" value="' + esc(tische.filter) + '" autocomplete="off" style="margin-bottom:8px">' +
-      (liste.length ? liste.filter(function (x) { return !tische.filter || x.name.toLowerCase().indexOf(tische.filter.toLowerCase()) >= 0; }).map(function (x) {
-        var summe = 0, fehlt = 0; x.offene.forEach(function (q) { var p = tischPreis(q.o, q.p); if (p === undefined) fehlt++; else summe += p * q.p.a; });
-        return '<button class="knopf" data-tisch="' + esc(x.key) + '" style="display:flex;width:100%;height:auto;padding:12px;margin:0 0 6px;text-align:left;justify-content:space-between;align-items:center"><span><b style="font-size:18px">' + esc(x.name) + '</b><br><span style="font-weight:400;font-size:13px">' + x.offene.length + ' offene Posten' + (x.bezahlt ? ', ' + x.bezahlt + ' bezahlt' : '') + '</span></span><b style="font-size:18px">' + (fehlt ? '+ ' : '') + eur(summe) + ' €</b></button>';
-      }).join("") : '<p class="muted">Keine offenen Tische. Bestellungen der Bedienungen erscheinen hier, sobald sie aufgenommen sind.</p>') + '</div></div>';
+    var bereiche = (tische.plan || []).map(function (b) { return b.n; }); var hatSonst = alle.some(function (x) { return !x.bereich; });
+    if (hatSonst && bereiche.length) bereiche.push("Sonstige");
+    var sichtbar = alle.filter(function (x) {
+      if (tische.filter && x.name.toLowerCase().indexOf(tische.filter.toLowerCase()) < 0) return false;
+      if (tische.bereich === "Sonstige") return !x.bereich;
+      return !tische.bereich || x.bereich === tische.bereich;
+    });
+    var offeneZahl = alle.filter(function (x) { return x.offene.length; }).length;
+    e.innerHTML = kopf + '<p style="margin:0 0 8px"><b>Einen Tisch antippen</b>, um ihn abzurechnen. ' + (offeneZahl ? offeneZahl + ' Tisch' + (offeneZahl === 1 ? '' : 'e') + ' mit offenen Posten.' : 'Noch nichts offen.') + '</p>' +
+      (bereiche.length ? '<div class="tChips"><button data-tbereich="" aria-pressed="' + !tische.bereich + '">Alle</button>' + bereiche.map(function (b) { return '<button data-tbereich="' + esc(b) + '" aria-pressed="' + (tische.bereich === b) + '">' + esc(b) + '</button>'; }).join("") + '</div>' : '') +
+      '<input id="tischFilter" placeholder="Tisch suchen (Nummer oder Name)" value="' + esc(tische.filter) + '" autocomplete="off" style="margin-bottom:8px">' +
+      (sichtbar.length ? '<div class="tGrid">' + sichtbar.map(function (x) {
+        var z = tischSumme(x), klasse = !x.offene.length ? "frei" : (z.summe > 0 || z.fehlt ? "bereit" : "wartet");
+        var text = !x.offene.length ? (x.bezahlt ? 'bezahlt' : 'frei') : (z.summe > 0 || z.fehlt ? (z.fehlt ? '+ ' : '') + eur(z.summe) + ' €' + (z.wartet ? ' · ' + z.wartet + ' noch nicht serviert' : '') : z.wartet + ' noch nicht serviert');
+        return '<button class="tTile ' + klasse + '" data-tisch="' + esc(x.key) + '"><b>' + esc(x.name) + '</b><span>' + esc(text) + '</span></button>';
+      }).join("") + '</div>' : '<p class="muted">Keine Tische. Tische und Bereiche legt das Terminal unter Verwaltung fest; Bestellungen erscheinen hier von selbst.</p>');
     return;
   }
-  var auswahl = t.offene.filter(function (q) { return !tische.abgewaehlt[q.o.id + "#" + q.i]; }), summe = 0, fehlt = 0;
-  auswahl.forEach(function (q) { var p = tischPreis(q.o, q.p); if (p === undefined) fehlt++; else summe += p * q.p.a; });
+  var z = tischSumme(t), gewaehlt = 0, summe = 0, fehltAuswahl = 0;
+  t.offene.forEach(function (q) { if (!q.serviert) return; var k = q.o.id + "#" + q.i, n = tische.menge[k] === undefined ? q.rest : tische.menge[k]; if (n <= 0) return; var p = tischPreis(q.o, q.p); gewaehlt += n; if (p === undefined) fehltAuswahl++; else summe += p * n; });
   e.innerHTML = kopf + '<button class="knopf klein" data-tzurueck="1" style="margin-bottom:8px">← Alle Tische</button>' +
-    '<div class="karte"><div class="titel"><h2>' + esc(t.name) + '</h2></div><div class="inhalt">' +
-    t.offene.map(function (q) {
-      var k = q.o.id + "#" + q.i, an = !tische.abgewaehlt[k], p = tischPreis(q.o, q.p), stat = q.o.st[q.p.g];
-      return '<div class="zeile"><label style="display:flex;gap:10px;align-items:center;flex:1;margin:0"><input type="checkbox" data-tpos="' + esc(k) + '"' + (an ? ' checked' : '') + ' style="width:22px;height:22px">' +
-        '<span class="grow"><b>' + q.p.a + '×</b> ' + esc(q.p.n) + (q.p.w ? ' <i>' + esc(q.p.w) + '</i>' : '') + '<br><span class="muted" style="font-size:12px">#' + q.o.nr + ' · ' + zeitpunkt(q.o.zeit) + ' · ' + (q.p.f ? 'fertig' : (stat === 'neu' ? 'neu' : 'in Arbeit')) + '</span></span></label>' +
-        (p === undefined ? '<input data-tpreis="' + esc(k) + '" inputmode="decimal" placeholder="Preis €" value="' + esc(tische.preisText && tische.preisText[k] || "") + '" style="width:84px">' : '<span class="betrag">' + eur(p * q.p.a) + ' €</span>') + '</div>';
-    }).join("") +
-    '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf klein" data-talle="1">Alle</button><button class="knopf klein" data-tkeine="1">Keine</button></div></div></div>' +
-    '<div class="karte"><div class="inhalt"><div class="reihe" style="justify-content:space-between;font-size:20px"><b>Summe</b><b>' + eur(summe) + ' €</b></div>' +
-    (fehlt ? '<p class="hinweis" style="margin:8px 0">Bei ' + fehlt + ' Posten fehlt der Preis. Bitte oben eintragen.</p>' : '') +
-    '<button class="knopf voll gross" id="tischAbbuchen" style="margin-top:8px"' + (!auswahl.length || fehlt ? ' disabled' : '') + '>Mit Karte abbuchen (' + auswahl.length + ' Posten)</button></div></div>';
+    '<div class="tKopf"><b>' + esc(tischTitel(t.name)) + '</b><span class="muted">' + (t.bereich ? esc(t.bereich) + ' · ' : '') + t.offene.length + ' offene Posten' + (t.bezahlt ? ', ' + t.bezahlt + ' Stück bezahlt' : '') + '</span></div>' +
+    '<div class="karte"><div class="inhalt">' + (t.offene.length ? t.offene.map(function (q) {
+      var k = q.o.id + "#" + q.i, p = tischPreis(q.o, q.p), text = '<b>' + q.rest + '×</b> ' + esc(q.p.n) + (q.p.w ? ' <i>' + esc(q.p.w) + '</i>' : '') + (q.p.bez ? ' <span class="muted">(' + q.p.bez + ' schon bezahlt)</span>' : '');
+      var info = '#' + q.o.nr + ' · ' + zeitpunkt(q.o.zeit);
+      if (!q.serviert) return '<div class="tPos nein"><span class="grow">' + text + '<br><span class="muted" style="font-size:12px">' + info + ' · <b>noch nicht serviert</b>, kann noch nicht bezahlt werden</span></span></div>';
+      var n = tische.menge[k] === undefined ? q.rest : tische.menge[k];
+      return '<div class="tPos"><span class="grow">' + text + '<br><span class="muted" style="font-size:12px">' + info + '</span></span>' +
+        (p === undefined ? '<input data-tpreis="' + esc(k) + '" inputmode="decimal" placeholder="Preis €" value="' + esc(tische.preisText[k] || "") + '" style="width:80px">' : '') +
+        '<div class="tStep"><button data-tminus="' + esc(k) + '" aria-label="weniger">−</button><b>' + n + '</b><button data-tplus="' + esc(k) + '" aria-label="mehr">+</button></div>' +
+        '<span class="betrag" style="min-width:64px;text-align:right">' + (p === undefined ? '' : eur(p * n) + ' €') + '</span></div>';
+    }).join("") : '<p class="muted" style="margin:0">Hier ist nichts mehr offen.</p>') +
+    '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf klein" data-talle="1">Alles</button><button class="knopf klein" data-tkeine="1">Nichts</button></div></div></div>' +
+    '<div class="karte"><div class="inhalt"><div class="reihe" style="justify-content:space-between;font-size:20px"><b>Jetzt bezahlt (' + gewaehlt + ' Stück)</b><b>' + eur(summe) + ' €</b></div>' +
+    (z.wartet ? '<p class="muted" style="margin:6px 0 0">' + z.wartet + ' Stück noch nicht serviert: wird erst abgerechnet, wenn es geliefert ist.</p>' : '') +
+    (fehltAuswahl ? '<p class="hinweis" style="margin:8px 0">Bei ' + fehltAuswahl + ' Posten fehlt der Preis. Bitte oben eintragen.</p>' : '') +
+    '<button class="knopf voll gross" id="tischAbbuchen" style="margin-top:8px"' + (!gewaehlt || fehltAuswahl ? ' disabled' : '') + '>' + esc(tischTitel(t.name)) + ': ' + eur(summe) + ' € mit Karte abbuchen</button></div></div>';
 }
 function tischZuAbbuchen() {
-  var liste = tischeGruppiert(), t = liste.filter(function (x) { return x.key === tische.offen; })[0]; if (!t) return;
+  var t = tischeGruppiert().filter(function (x) { return x.key === tische.offen; })[0]; if (!t) return;
   var refs = [], agg = {};
   t.offene.forEach(function (q) {
-    if (tische.abgewaehlt[q.o.id + "#" + q.i]) return;
+    if (!q.serviert) return;
+    var k = q.o.id + "#" + q.i, n = tische.menge[k] === undefined ? q.rest : tische.menge[k]; if (n <= 0) return;
     var p = tischPreis(q.o, q.p); if (p === undefined) return;
-    var r = { o: q.o.id, i: q.i }; if (typeof q.p.p !== "number") r.p = p; refs.push(r);
-    var k = q.p.n + "|" + p; agg[k] = agg[k] || { n: q.p.n.slice(0, 24), p: p, a: 0 }; agg[k].a += q.p.a;
+    var r = { o: q.o.id, i: q.i, q: n }; if (typeof q.p.p !== "number") r.p = p; refs.push(r);
+    var key = q.p.n + "|" + p; agg[key] = agg[key] || { n: q.p.n.slice(0, 24), p: p, a: 0 }; agg[key].a += n;
   });
   if (!refs.length) return;
-  wk = Object.keys(agg).map(function (k) { return agg[k]; }); wkBest = refs; wkTisch = t.name;
+  wk = Object.keys(agg).map(function (k) { return agg[k]; }); wkBest = refs; wkTisch = t.name; tische.menge = {};
   reiterZeigen("ab"); wkSetzen();
-  melden("Tisch " + t.name + ": " + refs.length + " Posten, " + eur(wkSumme()) + " €. Jetzt die Karte scannen.");
+  melden(tischTitel(t.name) + ": " + eur(wkSumme()) + " €. Jetzt die Karte scannen.");
+}
+function tischMenge(k, d) {
+  var t = tischeGruppiert().filter(function (x) { return x.key === tische.offen; })[0]; if (!t) return;
+  var q = t.offene.filter(function (x) { return x.o.id + "#" + x.i === k; })[0]; if (!q) return;
+  var n = tische.menge[k] === undefined ? q.rest : tische.menge[k]; n = Math.max(0, Math.min(q.rest, n + d)); tische.menge[k] = n; zeichneTische(true);
 }
 document.addEventListener("click", function (e) {
   var t = e.target && e.target.closest ? e.target.closest("#tischeInhalt button") : null; if (!t) return;
   if (t.getAttribute("data-tneu")) { tische.zuruecksetzen = true; tischeLaden(); return; }
-  if (t.getAttribute("data-tisch")) { tische.offen = t.getAttribute("data-tisch"); tische.abgewaehlt = {}; zeichneTische(); return; }
-  if (t.getAttribute("data-tzurueck")) { tische.offen = null; zeichneTische(); return; }
-  if (t.getAttribute("data-talle")) { tische.abgewaehlt = {}; zeichneTische(); return; }
-  if (t.getAttribute("data-tkeine")) { tischeGruppiert().filter(function (x) { return x.key === tische.offen; }).forEach(function (x) { x.offene.forEach(function (q) { tische.abgewaehlt[q.o.id + "#" + q.i] = true; }); }); zeichneTische(); return; }
+  if (t.getAttribute("data-tisch")) { tische.offen = t.getAttribute("data-tisch"); tische.menge = {}; zeichneTische(true); return; }
+  if (t.getAttribute("data-tzurueck")) { tische.offen = null; zeichneTische(true); return; }
+  if (t.getAttribute("data-tbereich") !== null && t.hasAttribute("data-tbereich")) { tische.bereich = t.getAttribute("data-tbereich"); zeichneTische(true); return; }
+  if (t.getAttribute("data-tplus")) { tischMenge(t.getAttribute("data-tplus"), 1); return; }
+  if (t.getAttribute("data-tminus")) { tischMenge(t.getAttribute("data-tminus"), -1); return; }
+  if (t.getAttribute("data-talle")) { tische.menge = {}; zeichneTische(true); return; }
+  if (t.getAttribute("data-tkeine")) { tischeGruppiert().filter(function (x) { return x.key === tische.offen; }).forEach(function (x) { x.offene.forEach(function (q) { tische.menge[q.o.id + "#" + q.i] = 0; }); }); zeichneTische(true); return; }
   if (t.id === "tischAbbuchen") { tischZuAbbuchen(); return; }
 });
 document.addEventListener("change", function (e) {
   var f = e.target; if (!f || !f.closest || !f.closest("#tischeInhalt")) return;
-  if (f.getAttribute("data-tpos")) { tische.abgewaehlt[f.getAttribute("data-tpos")] = !f.checked; zeichneTische(); }
-  else if (f.getAttribute("data-tpreis")) { var c = centAus(f.value); tische.preise[f.getAttribute("data-tpreis")] = c >= 0 ? c : undefined; tische.preisText = tische.preisText || {}; tische.preisText[f.getAttribute("data-tpreis")] = f.value; zeichneTische(true); }
+  if (f.getAttribute("data-tpreis")) { var c = centAus(f.value); tische.preise[f.getAttribute("data-tpreis")] = c >= 0 ? c : undefined; tische.preisText[f.getAttribute("data-tpreis")] = f.value; zeichneTische(true); }
 });
-document.addEventListener("input", function (e) { var f = e.target; if (f && f.id === "tischFilter") { tische.filter = f.value; var pos = f.selectionStart; zeichneTische(); var n = document.getElementById("tischFilter"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } });
+document.addEventListener("input", function (e) { var f = e.target; if (f && f.id === "tischFilter") { tische.filter = f.value; var pos = f.selectionStart; zeichneTische(true); var n = document.getElementById("tischFilter"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } });
 setInterval(function () { if (MODUS === "verkauf" && aktiverReiter === "tische" && !document.hidden) tischeLaden(); }, 4000);
+
+/* Anzeige des Tisches auf dem Abbuchen-Reiter */
+function tischBannerZeichnen() {
+  var reiter = document.getElementById("reiter-ab"); if (!reiter) return;
+  var b = document.getElementById("tischBanner");
+  if (!b) { var ziel = reiter.querySelector(".betragKarte .inhalt"); if (!ziel) return; b = document.createElement("div"); b.id = "tischBanner"; ziel.insertBefore(b, ziel.firstChild); }
+  if (!wkTisch) { b.style.display = "none"; b.innerHTML = ""; return; }
+  b.style.display = "";
+  b.innerHTML = '<div style="background:#E2F0E7;border-left:5px solid var(--watt);padding:8px 10px;border-radius:6px;margin-bottom:8px;display:flex;align-items:center;gap:8px"><span style="font-size:24px;font-weight:700">' + esc(tischTitel(wkTisch)) + '</span><span class="muted grow">' + wkBest.reduce(function (s, r) { return s + r.q; }, 0) + ' Stück · ' + eur(wkSumme()) + ' €</span><button class="knopf klein" data-tlos="1" type="button">Lösen</button></div>';
+}
+document.addEventListener("click", function (e) { var t = e.target && e.target.closest ? e.target.closest("[data-tlos]") : null; if (t) { wkLeeren(); try { document.getElementById("abBetrag").value = ""; rundeHinweisZeigen(); } catch (x) {} } });
 
 /* ======================= Artikel-Tasten ======================= */
 var wk = [], wkBest = [], wkTisch = "", artikelZiffern = false;
@@ -1229,6 +1268,7 @@ function wkPruefen() {   /* wurde der Betrag von Hand geändert, gilt der Warenk
   if (wk.length && centAus($("abBetrag").value) !== wkSumme()) { wk = []; wkBest = []; wkTisch = ""; artikelZeichnen(); }
 }
 function artikelZeichnen() {
+  tischBannerZeichnen();
   var reiter = document.getElementById("reiter-ab"); if (!reiter) return;
   var panel = document.getElementById("artikelPanel"), liste = artikelListe();
   if (!panel) {
@@ -1302,6 +1342,92 @@ var _urteilZwei = urteilZwei;
 urteilZwei = function (tab) { kartenArtikelWeg(tab); return _urteilZwei.apply(this, arguments); };
 var _bestandZeigen = bestandZeigen;
 bestandZeigen = function (tab, nr) { _bestandZeigen(tab, nr); kartenArtikelZeigen(tab, nr); };
+
+/* Tische und Bereiche: Bereiche mit ihren Tischen (zum Beispiel Saal 1-20); sie erscheinen in der Bestellung und bei den Tischen am Verkaufsgerät */
+var tischeEntwurf = null;
+function tischePlan() { return (db.einst && db.einst.tische) || []; }
+function tischeKomprimieren(liste) {
+  var zerl = function (x) { var m = /^(\D*)(\d+)$/.exec(x); return m ? { p: m[1], n: Number(m[2]), z: m[2] } : null; }, aus = [], i = 0;
+  var folgt = function (c, b) { return b && c && b.p === c.p && b.n === c.n + 1 && ((b.z.charAt(0) !== "0" && c.z.charAt(0) !== "0") || b.z.length === c.z.length); };
+  while (i < liste.length) {
+    var a = zerl(liste[i]); if (!a) { aus.push(liste[i]); i++; continue; }
+    var j = i; while (j + 1 < liste.length && folgt(zerl(liste[j]), zerl(liste[j + 1]))) j++;
+    if (j - i >= 2) aus.push(liste[i] + "-" + liste[j]); else for (var k = i; k <= j; k++) aus.push(liste[k]);
+    i = j + 1;
+  }
+  return aus.join(", ");
+}
+function tischeParsen(text) {
+  var aus = [];
+  String(text || "").split(/[,;\n]+/).forEach(function (t) {
+    t = t.trim(); if (!t) return;
+    var m = /^(\D*?)(\d+)\s*-\s*(\D*?)(\d+)$/.exec(t);
+    if (m && (m[3] === "" || m[3] === m[1]) && Number(m[4]) >= Number(m[2]) && Number(m[4]) - Number(m[2]) < 300) {
+      for (var n = Number(m[2]); n <= Number(m[4]); n++) { var z = String(n); while (z.length < m[2].length) z = "0" + z; aus.push(m[1] + z); }
+    } else aus.push(t);
+  });
+  return aus;
+}
+function tischeZeilen() { if (tischeEntwurf) return tischeEntwurf; return tischePlan().map(function (b) { return { n: b.n, t: tischeKomprimieren(b.t) }; }); }
+function tischeBearbeitenHtml() {
+  return '<div class="karte" id="tischeKarte"><div class="titel"><h2>Tische und Bereiche</h2></div><div class="inhalt">' +
+    '<p style="margin-top:0">Hier legst du fest, welche <b>Tische</b> es gibt und in welchen <b>Bereichen</b> sie stehen (zum Beispiel Saal, Terrasse, Bar). Die Bedienung wählt den Tisch dann mit einem Tipp, und am Verkaufsgerät sind alle Tische einzeln zum Abrechnen aufrufbar.</p>' +
+    '<p class="muted">So füllst du eine Zeile aus: <b>Bereich</b> (zum Beispiel <i>Saal</i>) und die <b>Tische</b>, getrennt durch Komma. Eine Reihe schreibst du als <i>1-20</i>, mit Buchstaben <i>T1-T8</i>. Auch Namen gehen: <i>Theke, Stammtisch</i>.</p>' +
+    '<div id="tischeEditor"></div>' +
+    '<div class="reihe umbruch" style="margin-top:8px"><button class="knopf" id="tischeNeuB" type="button">+ Bereich</button><button class="knopf" id="tischeBeispiel" type="button">Beispiel einfügen</button></div>' +
+    '<div class="reihe umbruch" style="margin-top:10px"><button class="knopf voll" id="tischeSpeichern" type="button">Speichern</button><span id="tischeZahl" class="muted"></span></div>' +
+    '<div id="tischeMeldung" class="muted" style="margin-top:6px"></div></div></div>';
+}
+function tischeEditorZeichnen() {
+  var e = document.getElementById("tischeEditor"); if (!e) return;
+  var z = tischeZeilen(); if (!z.length) z = tischeEntwurf = [{ n: "", t: "" }];
+  var raster = 'display:grid;grid-template-columns:130px minmax(0,1fr) 118px;gap:6px;';
+  e.innerHTML = '<div style="' + raster + 'font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px"><span>Bereich</span><span>Tische</span><span></span></div>' +
+    z.map(function (x, i) {
+      return '<div class="tbZeile" style="' + raster + 'margin-bottom:5px;align-items:center"><input class="bN" maxlength="24" placeholder="' + (i === 0 ? "z. B. Saal" : "Bereich") + '" value="' + esc(x.n) + '" style="padding:0 9px;height:40px;font-size:15px">' +
+        '<input class="bT" placeholder="' + (i === 0 ? "z. B. 1-20" : "Tische") + '" value="' + esc(x.t) + '" style="padding:0 9px;height:40px;font-size:15px">' +
+        '<span style="white-space:nowrap"><button type="button" class="knopf klein" data-tbauf="' + i + '" aria-label="nach oben">↑</button> <button type="button" class="knopf klein" data-tbab="' + i + '" aria-label="nach unten">↓</button> <button type="button" class="knopf klein" data-tbweg="' + i + '" aria-label="Bereich löschen">✕</button></span></div>';
+    }).join("");
+  var anz = z.reduce(function (s, x) { return s + tischeParsen(x.t).length; }, 0), zahl = document.getElementById("tischeZahl"); if (zahl) zahl.textContent = anz + " Tische";
+}
+function tischeEingabenLesen() {
+  var zeilen = document.querySelectorAll("#tischeEditor .tbZeile"); if (!zeilen.length) return;
+  tischeEntwurf = Array.prototype.map.call(zeilen, function (r) { return { n: r.querySelector(".bN").value, t: r.querySelector(".bT").value }; });
+}
+function tischeSpeichern() {
+  tischeEingabenLesen();
+  var m = document.getElementById("tischeMeldung"), zeige = function (t) { if (m) m.textContent = t; }, liste = [], fehler = "";
+  (tischeEntwurf || []).forEach(function (x, i) {
+    if (fehler || (!x.n.trim() && !x.t.trim())) return;
+    if (!x.n.trim()) { fehler = "Zeile " + (i + 1) + ": Es fehlt der Name des Bereichs."; return; }
+    liste.push({ n: x.n.trim(), t: tischeParsen(x.t) });
+  });
+  if (fehler) { zeige(fehler); return; }
+  if (!wolkeBereit()) { zeige("Das geht nur mit Verbindung zur Ablage."); return; }
+  zeige("Speichert …");
+  rufeAblage({ aktion: "tische", bereiche: liste }).then(function (a) {
+    if (!a.ok) { zeige(a.fehler || "Nicht gespeichert"); return; }
+    db.einst = Object.assign({}, db.einst || {}, { tische: a.tische }); sichern(); tischeEntwurf = null; tischeEditorZeichnen();
+    zeige(a.tische.length ? a.tische.length + " Bereiche gespeichert. Sie erscheinen auf allen Geräten nach dem nächsten Abgleich." : "Liste geleert.");
+  }).then(null, function (f) { zeige("Keine Verbindung: " + (f && f.message || f)); });
+}
+document.addEventListener("click", function (e) {
+  var t = e.target && e.target.closest ? e.target.closest("#tischeKarte button") : null; if (!t) return;
+  var m = document.getElementById("tischeMeldung");
+  if (t.id === "tischeNeuB") { tischeEingabenLesen(); tischeEntwurf = (tischeEntwurf || []).concat([{ n: "", t: "" }]); tischeEditorZeichnen(); var l = document.querySelectorAll("#tischeEditor .bN"); if (l.length) l[l.length - 1].focus(); return; }
+  if (t.id === "tischeBeispiel") {
+    tischeEingabenLesen();
+    if ((tischeEntwurf || []).some(function (x) { return x.n.trim() || x.t.trim(); }) && !confirm("Das Beispiel ersetzt die Liste, die jetzt hier steht. Weitermachen?")) return;
+    tischeEntwurf = [{ n: "Saal", t: "1-20" }, { n: "Terrasse", t: "T1-T8" }, { n: "Bar", t: "Theke, Stammtisch" }]; tischeEditorZeichnen();
+    if (m) m.textContent = "Das ist ein Beispiel. Ändere Namen und Tische, lösche, was ihr nicht braucht, und drücke dann Speichern."; return;
+  }
+  var a = t.getAttribute("data-tbauf"), b = t.getAttribute("data-tbab"), c = t.getAttribute("data-tbweg");
+  if (a === null && b === null && c === null) return;
+  tischeEingabenLesen(); var z = tischeEntwurf, i = Number(a !== null ? a : (b !== null ? b : c));
+  if (a !== null && i > 0) { var x = z[i]; z[i] = z[i - 1]; z[i - 1] = x; } else if (b !== null && i < z.length - 1) { var y = z[i]; z[i] = z[i + 1]; z[i + 1] = y; } else if (c !== null) z.splice(i, 1);
+  tischeEditorZeichnen();
+});
+document.addEventListener("input", function (e) { if (e.target && e.target.closest && e.target.closest("#tischeEditor")) { tischeEingabenLesen(); var z = document.getElementById("tischeZahl"); if (z) z.textContent = (tischeEntwurf || []).reduce(function (s, x) { return s + tischeParsen(x.t).length; }, 0) + " Tische"; } });
 
 /* Artikel und Preise: eine Tabelle zum Ausfüllen, mit Beispiel, Vorlage und Dateiimport */
 var artikelEntwurf = null;   /* Eingaben, die noch nicht gespeichert sind (bleiben beim Neuzeichnen erhalten) */
@@ -1510,6 +1636,7 @@ function v2Verwaltung(e) {
     case "vPruefen": ab(rufeAblage({ aktion: "pruefen", ids: [] }).then(function (a) { vMeld(a.ok ? "Die Ablage antwortet richtig (Folgenummer " + a.seq + ")" : "Ablage: " + (a.fehler || "?")); })); break;
     case "btnAbend": abendAbschliessen(); break;
     case "artikelSpeichern": artikelSpeichern(); break;
+    case "tischeSpeichern": tischeSpeichern(); break;
     case "vGastgeber": gastgeberZeigen(false); break;
     case "vGastgeberCsv": gastgeberZeigen(true); break;
     case "vAuswerten": ab(berichtHolen(false)); break;

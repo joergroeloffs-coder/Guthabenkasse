@@ -69,6 +69,12 @@ body.anzeige{background:#14231a;color:var(--papier)}body.anzeige main{padding:10
 #einrichtMeldung{color:var(--ziegel);font-size:14px;min-height:1.2em}
 .funktionen{display:flex;gap:6px}.funktionen label{flex:1;border:1px solid var(--linie);border-radius:8px;padding:10px;font-size:15px;display:flex;gap:6px;align-items:flex-start}.funktionen input{width:auto;margin-top:3px}
 .nb{font-size:13px;color:var(--grau)}
+.bereiche{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.bereiche button{padding:8px 14px;border:1px solid var(--messing);background:#fff;color:var(--messing);border-radius:8px;font-weight:700}.bereiche button[aria-pressed=true]{background:var(--messing);color:#fff}
+.tischraster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.tischraster button{position:relative;min-height:46px;border:1px solid var(--linie);background:#fff;border-radius:8px;font-size:16px;font-weight:700;color:var(--tinte)}
+.tischraster button[aria-pressed=true]{background:var(--watt);border-color:var(--watt);color:#fff}.tischraster button.offen::after{content:"";position:absolute;top:4px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--ziegel)}
+.tkopf{display:flex;align-items:baseline;gap:8px;padding:8px 12px}.tkopf b{font-size:30px;flex:1;line-height:1.05}.tkopf span{font-size:14px;color:var(--grau)}
+.bsek{border-top:3px solid var(--kopf);position:relative}.bsek+.bsek{margin-top:0}.bsek .bkopf{display:flex;gap:8px;align-items:baseline;padding:6px 12px;background:var(--hell);font-size:14px;color:var(--grau);font-weight:700}
+.ticket.mehrere .bsek:first-of-type{border-top:0}
 .posten{display:flex;gap:9px;align-items:flex-start;padding:5px 0;cursor:pointer}
 .posten .kast{flex:0 0 26px;height:26px;border:2px solid var(--watt);border-radius:6px;text-align:center;line-height:21px;font-weight:700;color:#fff;background:#fff}
 .posten.f .kast{background:var(--watt)}.posten.f .txt{text-decoration:line-through;opacity:.55}
@@ -114,7 +120,7 @@ function jetzt() { return Date.now() + versatz; }
 function vor(ms) { var m = Math.max(0, Math.round((jetzt() - ms) / 60000)); return m < 1 ? "jetzt" : "vor " + m + " min"; }
 
 /* ---------- Verbindung ---------- */
-var daten = {orders: {}, cursor: 0, epoche: null, artikel: [], rolle: ""}, online = false, laeuftGerade = false, fehlerText = "";
+var daten = {orders: {}, cursor: 0, epoche: null, artikel: [], tische: [], rolle: ""}, online = false, laeuftGerade = false, fehlerText = "";
 function api(q) {
   q.aktion = "bestellung"; q.wort = cfg.wort; q.rolle = cfg.funktion === "anzeige" ? "kueche" : "order";
   var frist = new Promise(function (_, nein) { setTimeout(function () { nein(new Error("Zeitüberschreitung")); }, 12000); });
@@ -148,7 +154,7 @@ function verarbeite(a) {
     daten.orders[o.id] = o;
   });
   if (a.serverZeit) versatz = a.serverZeit - Date.now();
-  daten.cursor = a.cursor; daten.epoche = a.epoche; daten.artikel = a.artikel || []; daten.rolle = a.rolle || daten.rolle;
+  daten.cursor = a.cursor; daten.epoche = a.epoche; daten.artikel = a.artikel || []; daten.tische = a.tische || []; daten.rolle = a.rolle || daten.rolle;
   ersterAbgleich = false;
   if (cfg.funktion === "anzeige" && neu) { piep("neu"); neueMarke = true; }
   if (cfg.funktion === "aufnehmen" && fertig) piep("fertig");
@@ -182,7 +188,7 @@ function postenHtml(o, g, abhaken) {
   var h = "";
   (o.pos || []).forEach(function (p, i) {
     if (p.g !== g) return;
-    var txt = '<b>' + p.a + '×</b> ' + esc(p.n) + (p.w ? ' <em>' + esc(p.w) + '</em>' : '') + (p.b ? '<span class="bez">bezahlt</span>' : '');
+    var txt = '<b>' + p.a + '×</b> ' + esc(p.n) + (p.w ? ' <em>' + esc(p.w) + '</em>' : '') + (p.bez ? '<span class="bez">' + (p.bez >= p.a ? 'bezahlt' : p.bez + ' von ' + p.a + ' bezahlt') + '</span>' : '');
     if (abhaken) h += '<div class="posten' + (p.f ? ' f' : '') + '" data-pidx="' + i + '" data-id="' + esc(o.id) + '" data-g="' + g + '"><span class="kast">' + (p.f ? '✓' : '') + '</span><span class="txt">' + txt + '</span></div>';
     else h += '<div class="pos leseposten' + (p.f ? ' f' : '') + '" style="display:flex"><span class="haken">' + (p.f ? '✓' : '') + '</span><span class="txt">' + txt + '</span></div>';
   });
@@ -199,15 +205,27 @@ function kuerzel() {
   return l;
 }
 function korbSumme() { return korb.reduce(function (s, x) { return s + x.a; }, 0); }
+/* Tischauswahl: Bereiche und Tische aus der Verwaltung, dazu ein freies Feld */
+var bereichWahl = "";
+function offeneTische() { var m = {}; Object.keys(daten.orders).forEach(function (k) { var o = daten.orders[k]; if (!o.x && offen(o)) m[String(o.tisch).trim().toLowerCase()] = 1; }); return m; }
+function tischWahlHtml() {
+  var plan = daten.tische || [], offenM = offeneTische(), h = '';
+  if (plan.length) {
+    var b = plan.filter(function (x) { return x.n === bereichWahl; })[0] || plan[0]; bereichWahl = b.n;
+    h += '<label class="feld">Tisch wählen</label><div class="bereiche">' + plan.map(function (x) { return '<button type="button" data-bereich="' + esc(x.n) + '" aria-pressed="' + (x.n === b.n) + '">' + esc(x.n) + '</button>'; }).join("") + '</div>' +
+      '<div class="tischraster">' + b.t.map(function (t) { var gewaehlt = tisch.trim().toLowerCase() === t.toLowerCase(); return '<button type="button" data-tisch="' + esc(t) + '" aria-pressed="' + gewaehlt + '"' + (offenM[t.toLowerCase()] ? ' class="offen"' : '') + '>' + esc(t) + '</button>'; }).join("") + '</div>' +
+      '<p class="nb" style="margin:4px 0 8px">Ein Punkt am Tisch bedeutet: dort ist noch etwas offen.</p>';
+  } else h += '<div class="chips">' + kuerzel().map(function (k) { return '<button type="button" data-tisch="' + esc(k) + '">' + esc(k) + '</button>'; }).join("") + '</div>';
+  return h + '<label class="feld" for="tischFeld">' + (plan.length ? 'Oder eine andere Bezeichnung' : 'Tisch oder Bezeichnung') + '</label><input id="tischFeld" value="' + esc(tisch) + '" maxlength="16" placeholder="zum Beispiel 12 oder Terrasse" autocomplete="off">';
+}
 function zeichneNeu() {
-  artikelSig = JSON.stringify(daten.artikel) + "|" + ausgang.length;
+  artikelSig = JSON.stringify(daten.artikel) + JSON.stringify(daten.tische) + "|" + ausgang.length;
   var h = $("haupt"), art = daten.artikel || [];
   var liste = art.filter(function (x) { return (x.g || "G") === gruppeZeigen; });
   var anz = function (n) { var c = 0; korb.forEach(function (x) { if (x.n === n && !x.w) c += x.a; }); return c; };
   h.innerHTML = '<div id="meldung" class="banner hide"></div>' +
     (ausgang.length ? '<div class="banner warn">' + ausgang.length + ' Bestellung(en) warten auf die Verbindung und werden gesendet, sobald sie da ist.</div>' : '') +
-    '<label class="feld" for="tischFeld">Tisch oder Bezeichnung</label><input id="tischFeld" value="' + esc(tisch) + '" maxlength="16" placeholder="zum Beispiel 12 oder Terrasse" autocomplete="off">' +
-    '<div class="chips">' + kuerzel().map(function (k) { return '<button type="button" data-tisch="' + esc(k) + '">' + esc(k) + '</button>'; }).join("") + '</div>' +
+    tischWahlHtml() +
     '<div class="gruppen"><button data-gr="G" aria-pressed="' + (gruppeZeigen === "G") + '">Getränke</button><button data-gr="S" aria-pressed="' + (gruppeZeigen === "S") + '">Speisen</button></div>' +
     (liste.length ? '<div class="raster">' + liste.map(function (x) { var c = anz(x.n); return '<button type="button" data-art="' + esc(x.n) + '">' + esc(x.n) + (c ? '<span class="zahl">' + c + '</span>' : '') + '</button>'; }).join("") + '</div>'
       : '<p class="leer">Keine Artikel in dieser Gruppe. Die Liste wird am Terminal gepflegt (Verwaltung → Artikel und Preise).</p>') +
@@ -270,25 +288,32 @@ function zeichneListe() {
 function zeichneAnzeige() {
   var f = cfg.filter || "alle", teile = [["alle", "Alle"], ["G", "Getränke"], ["S", "Speisen"]];
   $("filter").innerHTML = teile.map(function (t) { return '<button data-filter="' + t[0] + '" aria-pressed="' + (f === t[0]) + '">' + t[1] + '</button>'; }).join("");
-  var l = Object.keys(daten.orders).map(function (k) { return daten.orders[k]; }).filter(function (o) {
-    if (o.x) return false; var gs = gruppen(o).filter(function (g) { return f === "alle" || f === g; });
-    return gs.some(function (g) { return o.st[g] !== "serviert"; });
-  });
-  var fertigAlle = function (o) { return gruppen(o).filter(function (g) { return f === "alle" || f === g; }).every(function (g) { return o.st[g] === "fertig" || o.st[g] === "serviert"; }); };
-  l.sort(function (a, b) { var fa = fertigAlle(a) ? 1 : 0, fb = fertigAlle(b) ? 1 : 0; return fa - fb || a.zeit - b.zeit; });
-  var offenZahl = l.filter(function (o) { return !fertigAlle(o); }).length;
-  $("titel").textContent = "Bestellungen · " + offenZahl + " offen";
+  var relevant = function (o) { return gruppen(o).filter(function (g) { return f === "alle" || f === g; }); };
+  var offene = Object.keys(daten.orders).map(function (k) { return daten.orders[k]; }).filter(function (o) { return !o.x && relevant(o).some(function (g) { return o.st[g] !== "serviert"; }); });
+  var fertigO = function (o) { return relevant(o).every(function (g) { return o.st[g] === "fertig" || o.st[g] === "serviert"; }); };
+  /* eine Kachel je Tisch; mehrere Bestellungen stehen darin untereinander, sichtbar getrennt */
+  var kacheln = {};
+  offene.sort(function (a, b) { return a.zeit - b.zeit; }).forEach(function (o) { var k = String(o.tisch).trim().toLowerCase(); (kacheln[k] = kacheln[k] || {name: o.tisch, orders: []}).orders.push(o); });
+  var liste = Object.keys(kacheln).map(function (k) { return kacheln[k]; });
+  var fertigK = function (k) { return k.orders.every(fertigO); };
+  liste.sort(function (a, b) { var fa = fertigK(a) ? 1 : 0, fb = fertigK(b) ? 1 : 0; return fa - fb || a.orders[0].zeit - b.orders[0].zeit; });
+  var offenZahl = liste.filter(function (k) { return !fertigK(k); }).length;
+  $("titel").textContent = "Bestellungen · " + offenZahl + (offenZahl === 1 ? " Tisch offen" : " Tische offen");
   var markiere = neueMarke; neueMarke = false;
-  $("haupt").innerHTML = l.length ? '<div id="tickets">' + l.map(function (o, i) {
-    var min = (jetzt() - o.zeit) / 60000, alter = min > 10 ? "alt" : (min > 5 ? "mittel" : "");
-    var gs = gruppen(o).filter(function (g) { return f === "alle" || f === g; });
-    return '<div class="ticket ' + alter + (fertigAlle(o) ? ' fertig' : '') + (markiere && jetzt() - o.zeit < 8000 ? ' neu' : '') + '"><div class="kopfz"><b>' + esc(o.tisch) + '</b><span>#' + o.nr + ' · ' + zeit(o.zeit) + ' · ' + vor(o.zeit) + '</span></div>' +
-      (o.notiz ? '<div class="notiz">' + esc(o.notiz) + '</div>' : '') +
-      gs.map(function (g) {
-        var s = o.st[g], knopf = s === "neu" ? ['arbeit', 'Anfangen', ''] : s === "arbeit" ? ['fertig', 'Alles fertig', 'gelb'] : s === "fertig" ? ['serviert', 'Abgeholt', 'hell'] : null;
-        var zurueck = s === "arbeit" ? "neu" : s === "fertig" ? "arbeit" : null;
-        return '<div class="gr"><div class="titel"><b>' + (f === "alle" ? GRUPPEN[g] : "") + '</b><span class="st ' + s + '">' + STATUS_TEXT[s] + '</span><span class="fort">' + fortschritt(o, g) + '</span>' + (zurueck ? '<button class="knopf klein hell" data-st="' + zurueck + '" data-id="' + esc(o.id) + '" data-g="' + g + '" title="zurück">↶</button>' : '') + '</div>' + postenHtml(o, g, s !== "serviert") +
-          (knopf && s !== "serviert" ? '<button class="knopf aktion ' + knopf[2] + '" data-st="' + knopf[0] + '" data-id="' + esc(o.id) + '" data-g="' + g + '">' + knopf[1] + '</button>' : '') + '</div>';
+  $("haupt").innerHTML = liste.length ? '<div id="tickets">' + liste.map(function (k) {
+    var aelteste = k.orders.filter(function (o) { return !fertigO(o); })[0] || k.orders[0], min = (jetzt() - aelteste.zeit) / 60000, alter = min > 10 ? "alt" : (min > 5 ? "mittel" : "");
+    var neu = markiere && k.orders.some(function (o) { return jetzt() - o.zeit < 8000; });
+    return '<div class="ticket ' + alter + (fertigK(k) ? ' fertig' : '') + (neu ? ' neu' : '') + (k.orders.length > 1 ? ' mehrere' : '') + '"><div class="tkopf"><b>' + esc(k.name) + '</b><span>' + (k.orders.length > 1 ? k.orders.length + ' Bestellungen · ' : '') + vor(aelteste.zeit) + '</span></div>' +
+      k.orders.map(function (o) {
+        var gs = relevant(o);
+        return '<div class="bsek"><div class="bkopf"><span>Bestellung #' + o.nr + ' · ' + zeit(o.zeit) + ' · ' + vor(o.zeit) + '</span></div>' +
+          (o.notiz ? '<div class="notiz">' + esc(o.notiz) + '</div>' : '') +
+          gs.map(function (g) {
+            var s = o.st[g], knopf = s === "neu" ? ['arbeit', 'Anfangen', ''] : s === "arbeit" ? ['fertig', 'Alles fertig', 'gelb'] : s === "fertig" ? ['serviert', 'Abgeholt', 'hell'] : null;
+            var zurueck = s === "arbeit" ? "neu" : s === "fertig" ? "arbeit" : null;
+            return '<div class="gr"><div class="titel"><b>' + (f === "alle" ? GRUPPEN[g] : "") + '</b><span class="st ' + s + '">' + STATUS_TEXT[s] + '</span><span class="fort">' + fortschritt(o, g) + '</span>' + (zurueck ? '<button class="knopf klein hell" data-st="' + zurueck + '" data-id="' + esc(o.id) + '" data-g="' + g + '" title="zurück">↶</button>' : '') + '</div>' + postenHtml(o, g, s !== "serviert") +
+              (knopf && s !== "serviert" ? '<button class="knopf aktion ' + knopf[2] + '" data-st="' + knopf[0] + '" data-id="' + esc(o.id) + '" data-g="' + g + '">' + knopf[1] + '</button>' : '') + '</div>';
+          }).join("") + '</div>';
       }).join("") + '</div>';
   }).join("") + '</div>' : '<div id="leerhinweis">Keine offenen Bestellungen</div>';
 }
@@ -320,7 +345,7 @@ function zeichneAlles() {
   if (cfg.funktion === "anzeige") { zeichneAnzeige(); return; }
   if (reiter === "liste") zeichneListe();
   else {   /* die Eingabe bleibt stehen; neu gezeichnet wird nur, wenn sich die Artikelliste oder der Ausgang geändert hat */
-    var sig = JSON.stringify(daten.artikel) + "|" + ausgang.length;
+    var sig = JSON.stringify(daten.artikel) + JSON.stringify(daten.tische) + "|" + ausgang.length;
     if (sig !== artikelSig) { artikelSig = sig; if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; zeichneNeu(); }
   }
 }
@@ -342,7 +367,8 @@ function modusSetzen() {
 document.addEventListener("click", function (e) {
   var t = e.target.closest ? e.target.closest("button") : null; if (!t) return;
   if (t.getAttribute("data-r")) { reiter = t.getAttribute("data-r"); modusSetzen(); return; }
-  if (t.getAttribute("data-tisch") !== null && t.getAttribute("data-tisch") !== undefined && $("tischFeld")) { $("tischFeld").value = t.getAttribute("data-tisch"); tisch = t.getAttribute("data-tisch"); return; }
+  if (t.getAttribute("data-bereich")) { if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; bereichWahl = t.getAttribute("data-bereich"); zeichneNeu(); return; }
+  if (t.getAttribute("data-tisch") !== null && t.getAttribute("data-tisch") !== undefined && $("tischFeld")) { $("tischFeld").value = t.getAttribute("data-tisch"); tisch = t.getAttribute("data-tisch"); if ($("notizFeld")) notiz = $("notizFeld").value; zeichneNeu(); return; }
   if (t.getAttribute("data-gr")) { if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; gruppeZeigen = t.getAttribute("data-gr"); zeichneNeu(); return; }
   if (t.getAttribute("data-art") !== null && t.getAttribute("data-art") !== undefined && t.parentNode.className === "raster") {
     korbHinzu(t.getAttribute("data-art"), gruppeZeigen, "", preisVon(t.getAttribute("data-art"))); if ($("tischFeld")) tisch = $("tischFeld").value; if ($("notizFeld")) notiz = $("notizFeld").value; zeichneNeu(); return;
@@ -396,7 +422,7 @@ $("einrichtForm").addEventListener("submit", function (e) {
     if (!r.ok) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = /Zugangswort/.test(r.fehler || "") ? (w ? "Das Zugangswort stimmt nicht." : "Die Ablage verlangt für diese Aufgabe ein Zugangswort.") : "Die Ablage lehnt ab: " + (r.fehler || "?"); return; }
     if (f === "anzeige" && r.rolle === "order") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur aufnehmen, nicht abhaken. Bitte das Wort für die Bestellanzeige nehmen."; return; }
     if (f === "aufnehmen" && r.rolle === "kueche") { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Mit diesem Wort kann man Bestellungen nur ansehen und abhaken. Bitte das Wort für die Bestellaufnahme nehmen."; return; }
-    cfg.funktion = f; cfg.name = $("eName").value.trim().slice(0, 30); sichern(); daten = {orders: {}, cursor: 0, epoche: null, artikel: [], rolle: r.rolle}; ersterAbgleich = true;
+    cfg.funktion = f; cfg.name = $("eName").value.trim().slice(0, 30); sichern(); daten = {orders: {}, cursor: 0, epoche: null, artikel: [], tische: [], rolle: r.rolle}; ersterAbgleich = true;
     $("einricht").classList.remove("zeigt"); modusSetzen(); abgleichen();
   }, function (er) { cfg.adresse = alt.adresse; cfg.wort = alt.wort; cfg.funktion = alt.funktion; $("einrichtMeldung").textContent = "Die Ablage ist nicht erreichbar (" + er.message + ")."; });
 });

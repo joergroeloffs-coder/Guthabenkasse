@@ -18,7 +18,8 @@ const szenen = [
   ['Bestellung aufnehmen', 'Am Handy Tisch eintragen, Getränke und Speisen mit einem Wunsch bestellen', 'Ticket erscheint auf der Anzeige mit Ton, Wunsch gut lesbar'],
   ['Bestellung abarbeiten', 'Theke: Getränke Anfangen → Fertig. Küche: Speisen. Bedienung: Serviert', 'Bedienung hört „fertig“, Status stimmt je Gruppe'],
   ['Posten abhaken', 'Küche: Posten einzeln antippen, bis alle fertig sind', 'Fortschritt wächst („2 von 5“), am Ende Gruppe fertig'],
-  ['Tisch abrechnen', 'Verkaufsgerät, Reiter Tische: Tisch öffnen, einen Posten abwählen, mit Karte abbuchen. Dann ein zweites Gerät dieselben Posten versuchen lassen', 'Summe stimmt, Posten sind bezahlt, Rest bleibt offen; das zweite Gerät wird abgelehnt'],
+  ['Tisch abrechnen', 'Verkaufsgerät, Reiter Tische: Tisch öffnen. Nicht servierte Posten sind gesperrt. Bei 3 Bier jeder Gast eins mit + und − bezahlen. Dann ein zweites Gerät dasselbe Stück nochmal versuchen lassen', 'Summe stimmt, Tischnummer steht oben; das zweite Gerät wird abgelehnt'],
+  ['Tisch mit Bereichen', 'Verwaltung: Tische und Bereiche mit „Beispiel einfügen“ speichern. In der Bestellung Bereich und Tisch antippen. In der Küche eine zweite Bestellung am selben Tisch aufnehmen', 'Tische sind schnell gewählt; in der Küche steht die zweite Bestellung in derselben Kachel, deutlich getrennt'],
   ['Bestellung ohne Verbindung', 'Am Handy WLAN aus, bestellen, WLAN an. Eine Bestellung stornieren, bevor die Küche anfängt', 'Bestellung kommt später an, Storno klappt'],
 ].map((s, i) => zeile(i + 1, s[0] + ': ' + s[1], s[2])).join('');
 const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Probefest-Plan Guthabenkasse</title><style>
@@ -28,7 +29,7 @@ body{margin:0;font-family:'Liberation Sans',Arial,sans-serif;color:#10251A;font-
 h1{font-family:Georgia,serif;font-size:21pt;margin:0 0 2mm}h1 small{display:block;font-size:10pt;font-family:'Liberation Sans',Arial,sans-serif;color:#57685C;font-weight:400;margin-top:1mm}
 h2{font-size:12.5pt;margin:4mm 0 1.5mm;border-bottom:2px solid #1E5C3E;padding-bottom:.5mm}
 .pk{list-style:none;margin:0;padding:0}.pk li{padding:0.9mm 0 0.9mm 6mm;position:relative}.pk li::before{content:"☐";position:absolute;left:0}
-table{width:100%;border-collapse:collapse;margin-top:1mm;font-size:9.3pt}th{background:#F5EEDC;text-align:left;padding:1.6mm;border:1px solid #8a7a52}td{border:1px solid #8a7a52;padding:1.5mm;vertical-align:top}td.n{width:7mm;text-align:center}td.k{width:9mm;text-align:center;font-size:12pt}
+table{width:100%;border-collapse:collapse;margin-top:1mm;font-size:8.8pt}th{background:#F5EEDC;text-align:left;padding:1.6mm;border:1px solid #8a7a52}td{border:1px solid #8a7a52;padding:1.1mm;vertical-align:top}td.n{width:7mm;text-align:center}td.k{width:9mm;text-align:center;font-size:12pt}
 .box{background:#F5EEDC;border-left:4mm solid #B08D3C;padding:2.5mm 4mm;margin:3mm 0;border-radius:2mm}.box p{margin:0}
 .fuss{position:absolute;left:15mm;right:15mm;bottom:10mm;display:flex;justify-content:space-between;font-size:9pt;color:#57685C;border-top:1px solid #CDB77E;padding-top:2mm}
 .mess td{height:8mm}

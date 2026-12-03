@@ -55,7 +55,7 @@
        Änderungen, die letzten 12 bleiben) und auf Wunsch.
 ======================================================================== */
 
-var SKRIPT_VERSION = "2.5";
+var SKRIPT_VERSION = "2.6";
 var WORT_VERKAUF = "";
 var WORT_KASSE   = "";
 var WORT_ADMIN   = "";
@@ -127,7 +127,7 @@ function darf(rolle, was) {
   var stufe = { verkauf: 1, kasse: 2, admin: 3 }[rolle] || 0;
   var noetig = {
     lesen: 1, sync: 1, abbuchen: 1, abfragen: 1, meineAbrechnung: 1, pruefen: 1,
-    aufbuchen: 2, artikel: 2, karten: 2, rueckbuchen: 2, kassenbuch: 2, bericht: 2, sicherung: 2, quittieren: 2, abschluss: 2, legen: 2,
+    aufbuchen: 2, artikel: 2, tische: 2, karten: 2, rueckbuchen: 2, kassenbuch: 2, bericht: 2, sicherung: 2, quittieren: 2, abschluss: 2, legen: 2,
     geraete: 3, einstellungen: 3, neubeginn: 3, wiederherstellen: 3, freigeben: 3, befunde: 3
   }[was];
   return noetig !== undefined && stufe >= noetig;
@@ -208,6 +208,9 @@ function aktion(inhalt, ctx, a) {
     case "bestellung":
       if (!(r === "order" || r === "kueche" || r === "kasse" || r === "admin" || r === "verkauf")) return NEIN("Bestellung");
       return bestellung(inhalt, ctx, a);
+    case "tische":
+      if (!darf(r, "tische")) return NEIN("Tische");
+      return tischeSetzen(inhalt, ctx, a);
     case "artikel":
       if (!darf(r, "artikel")) return NEIN("Artikel");
       return artikelSetzen(inhalt, ctx, a);
@@ -421,7 +424,7 @@ function sync(inhalt, ctx, a) {
     ok: true, seq: inhalt.seq, cursor: inhalt.seq, ergebnisse: ergebnisse,
     buchungen: inhalt.daten.buchungen.filter(function (b) { return b.s > cursor; }),
     kv: inhalt.kv, serverZeit: ctx.jetzt, epoche: inhalt.daten.epoche,
-    einst: { offlineLimit: inhalt.einst.offlineLimit, anschreiben: inhalt.einst.anschreiben, anschreibenGrenze: inhalt.einst.anschreibenGrenze, artikel: inhalt.einst.artikel || [], artikelV: inhalt.einst.artikelV || 0 },
+    einst: { offlineLimit: inhalt.einst.offlineLimit, anschreiben: inhalt.einst.anschreiben, anschreibenGrenze: inhalt.einst.anschreibenGrenze, artikel: inhalt.einst.artikel || [], artikelV: inhalt.einst.artikelV || 0, tische: inhalt.einst.tische || [] },
     v: 2
   };
   if (cursor > inhalt.seq) { antwort.zurueckgesetzt = true; antwort.buchungen = inhalt.daten.buchungen; }
@@ -556,11 +559,12 @@ function buchungAnnehmen(inhalt, ctx, x, geraetId) {
 
 function annehmen(inhalt, ctx, x, extra) {
   var b = {};
-  var felder = ["id", "karte", "cent", "art", "zeit", "geraet", "wer", "ref", "stapel", "zu", "n", "k", "off", "an", "mig", "nach", "pos", "best"];
+  var felder = ["id", "karte", "cent", "art", "zeit", "geraet", "wer", "ref", "stapel", "zu", "n", "k", "off", "an", "mig", "nach", "pos", "best", "tisch"];
   felder.forEach(function (f) { if (x[f] !== undefined) b[f] = x[f]; });
   if (extra) for (var k in extra) b[k] = extra[k];
   if (b.pos !== undefined) { var pos = posPruefen(b); if (pos) b.pos = pos; else delete b.pos; }
-  if (b.best !== undefined) { b.best = b.best.map(function (r) { return { o: r.o, i: r.i }; }); }
+  if (b.best !== undefined) { b.best = b.best.map(function (r) { return { o: r.o, i: r.i, q: r.q }; }); }
+  if (b.tisch !== undefined) { b.tisch = String(b.tisch).slice(0, 16); }
   b.s = ++inhalt.seq;
   b.sz = ctx.jetzt;
   inhalt.daten.buchungen.push(b);
@@ -569,30 +573,59 @@ function annehmen(inhalt, ctx, x, extra) {
 }
 
 function bestellFinden(inhalt, id) { var B = inhalt.bestellungen; for (var i = 0; i < B.length; i++) if (B[i].id === id) return B[i]; return null; }
+function bestOffen(pz) { return pz.a - (pz.bez || 0); }   /* noch nicht bezahlte Menge */
 function bestPruefen(inhalt, x) {
   if (x.art !== "ab") return "Bestellposten gehören nur zu Abbuchungen";
   if (!Array.isArray(x.best) || !x.best.length || x.best.length > 120) return "Die Postenliste ist ungültig";
   var summe = 0, gesehen = {};
   for (var k = 0; k < x.best.length; k++) {
     var r = x.best[k];
-    if (!r || typeof r.o !== "string" || !(r.i >= 0 && r.i === Math.floor(r.i))) return "Ein Posten ist ungültig";
+    if (!r || typeof r.o !== "string" || !(r.i >= 0 && r.i === Math.floor(r.i)) || !(r.q >= 1 && r.q === Math.floor(r.q))) return "Ein Posten ist ungültig";
     var key = r.o + "#" + r.i; if (gesehen[key]) return "Ein Posten steht doppelt"; gesehen[key] = 1;
     var o = bestellFinden(inhalt, r.o);
     if (!o || o.x) return "Die Bestellung gibt es nicht mehr";
     var pz = o.pos[r.i]; if (!pz) return "Ein Posten ist unbekannt";
-    if (pz.b) return "Ein Posten ist schon bezahlt";
+    if (o.st[pz.g] !== "serviert") return "Ein Posten ist noch nicht serviert";
+    if (r.q > bestOffen(pz)) return "Ein Posten ist schon (teilweise) bezahlt";
     var p = typeof pz.p === "number" ? pz.p : r.p;
     if (!(p >= 0 && p <= 1000000 && p === Math.floor(p))) return "Für einen Posten fehlt der Preis";
-    summe += p * pz.a;
+    summe += p * r.q;
   }
   if (summe !== -x.cent) return "Die Summe der Posten stimmt nicht mit dem Betrag überein";
   return "";
 }
 function bestMarkieren(inhalt, x) {
-  x.best.forEach(function (r) { var o = bestellFinden(inhalt, r.o); if (o && o.pos[r.i]) { o.pos[r.i].b = x.id; o.s = ++inhalt.bsq; } });
+  x.best.forEach(function (r) {
+    var o = bestellFinden(inhalt, r.o), pz = o && o.pos[r.i]; if (!pz) return;
+    pz.bez = (pz.bez || 0) + r.q; (pz.bb = pz.bb || []).push({ id: x.id, q: r.q }); o.s = ++inhalt.bsq;
+  });
 }
 function bestLoesen(inhalt, ziel) {
-  ziel.best.forEach(function (r) { var o = bestellFinden(inhalt, r.o); if (o && o.pos[r.i] && o.pos[r.i].b === ziel.id) { delete o.pos[r.i].b; o.s = ++inhalt.bsq; } });
+  ziel.best.forEach(function (r) {
+    var o = bestellFinden(inhalt, r.o), pz = o && o.pos[r.i]; if (!pz || !pz.bb) return;
+    var rest = [], weg = 0; pz.bb.forEach(function (e) { if (e.id === ziel.id) weg += e.q; else rest.push(e); });
+    if (!weg) return;
+    pz.bb = rest; pz.bez = Math.max(0, (pz.bez || 0) - weg); if (!pz.bb.length) delete pz.bb; if (!pz.bez) delete pz.bez; o.s = ++inhalt.bsq;
+  });
+}
+function tischeSetzen(inhalt, ctx, a) {
+  var bereiche = Array.isArray(a.bereiche) ? a.bereiche : [], aus = [], gesamt = 0, namen = {};
+  if (bereiche.length > 20) return { fehler: "Höchstens 20 Bereiche." };
+  for (var i = 0; i < bereiche.length; i++) {
+    var b = bereiche[i], bn = String((b && b.n) || "").replace(/\s+/g, " ").trim().slice(0, 24), liste = Array.isArray(b && b.t) ? b.t : [], tt = [], da = {};
+    if (!bn) return { fehler: "Ein Bereich hat keinen Namen." };
+    if (namen[bn.toLowerCase()]) return { fehler: "Der Bereich „" + bn + "“ steht doppelt." }; namen[bn.toLowerCase()] = 1;
+    for (var j = 0; j < liste.length; j++) {
+      var tn = String(liste[j]).replace(/\s+/g, " ").trim().slice(0, 16);
+      if (!tn || da[tn.toLowerCase()]) continue; da[tn.toLowerCase()] = 1; tt.push(tn); gesamt++;
+    }
+    aus.push({ n: bn, t: tt });
+  }
+  if (gesamt > 300) return { fehler: "Höchstens 300 Tische." };
+  inhalt.einst.tische = aus; inhalt.einst.tischeV = (inhalt.einst.tischeV || 0) + 1;
+  vermerk(inhalt, "einstellung", geraetVon(a), "Tische und Bereiche geändert (" + gesamt + " Tische)");
+  ctx.geaendert = true;
+  return { ok: true, tische: aus, tischeV: inhalt.einst.tischeV };
 }
 
 /* Artikel einer Abbuchung: nur gültig, wenn die Summe genau zum Betrag passt; sonst wird die Liste weggelassen, die Buchung bleibt */
@@ -630,7 +663,7 @@ function bestellung(inhalt, ctx, a) {
   if (r === "verkauf" && was !== "liste") return NEIN("Bestellung");
   function liste(seit, extra) {
     var out = { ok: true, bestellungen: B.filter(function (o) { return o.s > seit; }), cursor: inhalt.bsq, epoche: inhalt.daten.epoche || 0,
-                artikel: inhalt.einst.artikel || [], serverZeit: jetzt };
+                artikel: inhalt.einst.artikel || [], tische: inhalt.einst.tische || [], serverZeit: jetzt };
     if (extra) for (var k in extra) out[k] = extra[k];
     return out;
   }

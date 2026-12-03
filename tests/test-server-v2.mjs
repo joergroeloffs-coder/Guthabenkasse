@@ -272,25 +272,43 @@ r=s.post('ad',{aktion:'neubeginn'}); t('neubeginn admin',r.ok);
   r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'G',indices:[0],fertig:false}); t('Haken weg: wieder „in Arbeit“',r.bestellung.st.G==='arbeit');
   r=bs('ku',{was:'status',id:'o-pay-1',gruppe:'S',status:'fertig'}); t('Gruppenknopf „fertig“ hakt alle Posten ab',r.bestellung.pos[2].f>0&&r.bestellung.pos[3].f>0&&r.bestellung.st.S==='fertig');
   r=bs('ku',{was:'posten',id:'o-pay-1',gruppe:'S',alle:true,fertig:false}); t('Alle Haken weg setzt zurück',r.bestellung.st.S==='neu'&&r.bestellung.pos[2].f===0);
-  // Bezahlen
-  const ref=(i,extra)=>Object.assign({o:'o-pay-1',i},extra||{});
-  let b1=V.buche('A0001',-(2*380+300),'ab',{kc:'K7Q2',best:[ref(0),ref(1)]}); r=V.sync('vk',[b1]); t('Getränke des Tisches bezahlt',r.ergebnisse[b1.id].st==='ok');
-  let o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Posten sind als bezahlt markiert',o.pos[0].b===b1.id&&o.pos[1].b===b1.id&&!o.pos[2].b);
-  let b2=W.buche('A0002',-(2*380+300),'ab',{kc:'ABCD',best:[ref(0),ref(1)]}); r=W.sync('vk',[b2]); t('Zweites Gerät kann dieselben Posten nicht nochmal bezahlen',r.ergebnisse[b2.id].st==='abgelehnt'&&r.ergebnisse[b2.id].code==='bezahlt'&&/bezahlt/.test(r.ergebnisse[b2.id].grund));
-  t('Dabei wird nichts abgebucht',sp.post('ka',{aktion:'holen'}).daten.buchungen.filter(x=>x.karte==='A0002'&&x.art==='ab').length===0);
-  let b3=W.buche('A0002',-1000,'ab',{kc:'ABCD',best:[ref(2)]}); r=W.sync('vk',[b3]); t('Summe muss zu den Posten passen',r.ergebnisse[b3.id].st==='abgelehnt'&&/Summe/.test(r.ergebnisse[b3.id].grund));
-  let b4=W.buche('A0002',-1450,'ab',{kc:'ABCD',best:[ref(2),ref(2)]}); r=W.sync('vk',[b4]); t('Derselbe Posten doppelt in einer Buchung abgelehnt',r.ergebnisse[b4.id].st==='abgelehnt');
-  let b5=W.buche('A0002',-1500,'ab',{kc:'ABCD',best:[ref(2),ref(3,{p:50})]}); r=W.sync('vk',[b5]); t('Posten ohne Preis: Preis aus der Anfrage',r.ergebnisse[b5.id].st==='ok'&&bs('vk',{was:'liste',cursor:0}).bestellungen[0].pos[3].b===b5.id);
-  { const bu=W.buche('A0002',-100,'ab',{kc:'ABCD',best:[{o:'nix',i:0,p:100}]}); t('Unbekannte Bestellung abgelehnt',W.sync('vk',[bu]).ergebnisse[bu.id].st==='abgelehnt'); }
-  // Wiederholung derselben Buchung ist harmlos
-  r=V.sync('vk',[b1]); t('Wiederholte Buchung gilt als doppelt, nicht als neue Zahlung',r.ergebnisse[b1.id].st==='doppelt');
-  // Rücknahme gibt die Posten wieder frei
-  const st=V.buche('A0001',2*380+300,'storno',{ref:b1.id,id:'st-'+b1.id}); r=V.sync('vk',[st]); t('Rücknahme klappt',r.ergebnisse['st-'+b1.id].st==='ok');
-  o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Nach der Rücknahme sind die Posten wieder offen',!o.pos[0].b&&!o.pos[1].b&&o.pos[3].b===b5.id);
+  // Bezahlen: nur servierte Posten
+  const ref=(i,q,extra)=>Object.assign({o:'o-pay-1',i,q:q||pos[i].a},extra||{});
+  let b0=V.buche('A0001',-(2*380+300),'ab',{kc:'K7Q2',best:[ref(0),ref(1)]}); r=V.sync('vk',[b0]);
+  t('Nicht servierte Posten sind nicht bezahlbar',r.ergebnisse[b0.id].st==='abgelehnt'&&r.ergebnisse[b0.id].code==='bezahlt'&&/noch nicht serviert/.test(r.ergebnisse[b0.id].grund),JSON.stringify(r.ergebnisse[b0.id]));
+  t('Dabei wird nichts abgebucht',sp.post('ka',{aktion:'holen'}).daten.buchungen.filter(x=>x.art==='ab').length===0);
+  bs('ku',{was:'status',id:'o-pay-1',gruppe:'G',status:'serviert'});
+  let bq=V.buche('A0001',-(3*380),'ab',{kc:'K7Q2',best:[ref(0,3)]}); r=V.sync('vk',[bq]); t('Mehr als bestellt ist nicht bezahlbar',r.ergebnisse[bq.id].st==='abgelehnt');
+  let bS=V.buche('A0001',-1450,'ab',{kc:'K7Q2',best:[ref(2)]}); r=V.sync('vk',[bS]); t('Speisen noch nicht serviert, Getränke schon',r.ergebnisse[bS.id].st==='abgelehnt');
+  // Teilzahlung nach Menge: zwei Gäste zahlen je ein Bier
+  let b1=V.buche('A0001',-380,'ab',{kc:'K7Q2',best:[ref(0,1)]}); r=V.sync('vk',[b1]); t('Ein Bier von zwei bezahlt',r.ergebnisse[b1.id].st==='ok');
+  let o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Menge bezahlt: 1 von 2',o.pos[0].bez===1&&o.pos[0].bb.length===1&&o.pos[0].bb[0].id===b1.id);
+  let b2=W.buche('A0002',-(380+300),'ab',{kc:'ABCD',best:[ref(0,1),ref(1)]}); r=W.sync('vk',[b2]); t('Zweiter Gast: das zweite Bier und die Cola',r.ergebnisse[b2.id].st==='ok'&&bs('vk',{was:'liste',cursor:0}).bestellungen[0].pos[0].bez===2);
+  let b3=W.buche('A0002',-380,'ab',{kc:'ABCD',best:[ref(0,1)]}); r=W.sync('vk',[b3]); t('Dritter Versuch: nichts mehr offen, nichts abgebucht',r.ergebnisse[b3.id].st==='abgelehnt'&&r.ergebnisse[b3.id].code==='bezahlt'&&sp.post('ka',{aktion:'holen'}).daten.buchungen.filter(x=>x.id===b3.id).length===0);
+  let b4=W.buche('A0002',-100,'ab',{kc:'ABCD',best:[ref(1,1),ref(1,1)]}); r=W.sync('vk',[b4]); t('Derselbe Posten doppelt in einer Buchung abgelehnt',r.ergebnisse[b4.id].st==='abgelehnt');
+  let bx=W.buche('A0002',-1000,'ab',{kc:'ABCD',best:[ref(0,1)]}); r=W.sync('vk',[bx]); t('Summe muss zu den Posten passen',r.ergebnisse[bx.id].st==='abgelehnt'&&/Summe|bezahlt/.test(r.ergebnisse[bx.id].grund));
+  bs('ku',{was:'status',id:'o-pay-1',gruppe:'S',status:'serviert'});
+  let b5=W.buche('A0002',-1500,'ab',{kc:'ABCD',best:[ref(2),ref(3,1,{p:50})]}); r=W.sync('vk',[b5]); t('Posten ohne Preis: Preis aus der Anfrage',r.ergebnisse[b5.id].st==='ok'&&bs('vk',{was:'liste',cursor:0}).bestellungen[0].pos[3].bez===1);
+  { const bu=W.buche('A0002',-100,'ab',{kc:'ABCD',best:[{o:'nix',i:0,q:1,p:100}]}); t('Unbekannte Bestellung abgelehnt',W.sync('vk',[bu]).ergebnisse[bu.id].st==='abgelehnt'); }
+  r=V.sync('vk',[b1]); t('Wiederholte Buchung gilt als doppelt, nicht als neue Zahlung',r.ergebnisse[b1.id].st==='doppelt'&&bs('vk',{was:'liste',cursor:0}).bestellungen[0].pos[0].bez===2);
+  // Rücknahme gibt nur die Menge dieser Buchung frei
+  const st=V.buche('A0001',380,'storno',{ref:b1.id,id:'st-'+b1.id}); r=V.sync('vk',[st]); t('Rücknahme klappt',r.ergebnisse['st-'+b1.id].st==='ok');
+  o=bs('vk',{was:'liste',cursor:0}).bestellungen[0]; t('Nach der Rücknahme ist ein Bier wieder offen, das andere bleibt bezahlt',o.pos[0].bez===1&&o.pos[0].bb.length===1&&o.pos[0].bb[0].id===b2.id);
   // Stornierte Bestellung kann nicht bezahlt werden
-  bs('or',{was:'neu',id:'o-pay-2',tisch:'Tisch 8',pos:[{n:'Cola',a:1,g:'G',p:300}]}); bs('or',{was:'storno',id:'o-pay-2'});
-  let b6=V.buche('A0001',-300,'ab',{kc:'K7Q2',best:[{o:'o-pay-2',i:0}]}); r=V.sync('vk',[b6]); t('Stornierte Bestellung nicht bezahlbar',r.ergebnisse[b6.id].st==='abgelehnt');
+  bs('or',{was:'neu',id:'o-pay-2',tisch:'Tisch 8',pos:[{n:'Cola',a:1,g:'G',p:300}]}); bs('ku',{was:'status',id:'o-pay-2',gruppe:'G',status:'serviert'}); bs('ka',{was:'storno',id:'o-pay-2'});
+  let b6=V.buche('A0001',-300,'ab',{kc:'K7Q2',best:[{o:'o-pay-2',i:0,q:1}]}); r=V.sync('vk',[b6]); t('Stornierte Bestellung nicht bezahlbar',r.ergebnisse[b6.id].st==='abgelehnt');
   // Bestellposten nur bei Abbuchungen
-  const bad=T.buche('A0001',500,'auf',{kc:'K7Q2',best:[ref(0)]}); r=T.sync('ka',[bad]); t('„best“ nur bei Abbuchungen',r.ergebnisse[bad.id].st==='abgelehnt');
+  const bad=T.buche('A0001',500,'auf',{kc:'K7Q2',best:[ref(0,1)]}); r=T.sync('ka',[bad]); t('„best“ nur bei Abbuchungen',r.ergebnisse[bad.id].st==='abgelehnt');
+  // Tisch merken
+  let bt=V.buche('A0001',-1450+1450-100,'ab',{kc:'K7Q2',tisch:'Tisch 7'}); r=V.sync('vk',[bt]); t('Tisch steht an der Abbuchung',sp.post('ka',{aktion:'holen'}).daten.buchungen.find(x=>x.id===bt.id).tisch==='Tisch 7');
+}
+// Tische und Bereiche
+{ const st2=server2();
+  t('Verkauf darf keine Tische festlegen',!!st2.post('vk',{aktion:'tische',bereiche:[]}).verweigert);
+  let r=st2.post('ka',{aktion:'tische',bereiche:[{n:'Saal',t:['1','2','3','2']},{n:'Terrasse',t:['T1','T2']},{n:'Bar',t:[]}],geraet:{id:'T'}}); t('Kasse legt Bereiche fest, doppelte Tische entfallen',r.ok&&r.tische.length===3&&r.tische[0].t.length===3&&r.tischeV===1);
+  t('Doppelter Bereich abgelehnt',!!st2.post('ka',{aktion:'tische',bereiche:[{n:'Saal',t:[]},{n:'saal',t:[]}]}).fehler);
+  t('Bereich ohne Namen abgelehnt',!!st2.post('ka',{aktion:'tische',bereiche:[{n:' ',t:['1']}]}).fehler);
+  t('Bestellgeräte und Verkauf bekommen die Tische mit der Liste',st2.post('or',{aktion:'bestellung',was:'liste',cursor:0}).tische.length===3||st2.post('ka',{aktion:'bestellung',was:'liste',cursor:0}).tische.length===3);
+  const V3=dev(st2,'V','kv'); t('Tische kommen im Abgleich',V3.sync('vk',[]).einst.tische.length===3);
 }
 console.log(ok+' ok, '+bad+' Fehler');

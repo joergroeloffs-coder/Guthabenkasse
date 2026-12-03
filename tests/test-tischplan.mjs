@@ -1,0 +1,43 @@
+// Tische und Bereiche festlegen (Terminal), in der Bestellung wählen, Küche: eine Kachel je Tisch
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { start } from './pw2.mjs';
+let ok = 0, bad = 0; const t = (n, c, extra = '') => { if (c) ok++; else { bad++; console.log('FAIL', n, extra); } };
+const A = await start({ schnell: true }); const T = await A.seite('terminal', 'T', 'ka', 'Anna'); const w = (p, ms) => p.waitForTimeout(ms);
+A.srv.post('ka', { aktion: 'artikel', artikel: [{ n: 'Bier', p: 380, g: 'G' }, { n: 'Schnitzel', p: 1450, g: 'S' }] });
+await T.evaluate(() => reiterZeigen('verwaltung')); await w(T, 400);
+t('Terminal: Tische-Editor mit leerer Beispielzeile', await T.evaluate(() => !!document.getElementById('tischeEditor') && document.querySelectorAll('#tischeEditor .tbZeile').length === 1 && document.querySelector('#tischeEditor .bN').placeholder.includes('Saal')));
+await T.evaluate(() => { window.confirm = () => true; });
+await T.click('#tischeBeispiel'); await w(T, 200);
+t('Beispiel: drei Bereiche, 30 Tische', await T.evaluate(() => document.querySelectorAll('#tischeEditor .tbZeile').length === 3) && (await T.textContent('#tischeZahl')).includes('30 Tische'), await T.textContent('#tischeZahl'));
+await T.fill('#tischeEditor .tbZeile:nth-child(3) .bT', ''); await T.fill('#tischeEditor .tbZeile:nth-child(3) .bN', ''); await T.fill('#tischeEditor .tbZeile:nth-child(3) .bT', ''); 
+await T.click('#tischeNeuB'); await T.fill('#tischeEditor .tbZeile:last-child .bT', '1, 2'); await T.click('#tischeSpeichern');
+t('Fehler: Bereich ohne Namen wird erklärt', (await T.textContent('#tischeMeldung')).includes('Name des Bereichs'), await T.textContent('#tischeMeldung'));
+await T.evaluate(() => { tischeEntwurf = [{ n: 'Saal', t: '1-20' }, { n: 'Terrasse', t: 'T1-T8' }, { n: 'Bar', t: 'Theke, Stammtisch' }]; tischeEditorZeichnen(); });
+await T.click('#tischeSpeichern'); await w(T, 800);
+t('Speichern meldet drei Bereiche', (await T.textContent('#tischeMeldung')).includes('3 Bereiche'), await T.textContent('#tischeMeldung'));
+t('Ablage hat die Tische (Saal 1 bis 20, Terrasse T1 bis T8)', await T.evaluate(() => { const p = tischePlan(); return p.length === 3 && p[0].t.length === 20 && p[0].t[19] === '20' && p[1].t[7] === 'T8' && p[2].t.join() === 'Theke,Stammtisch'; }));
+t('Wieder angezeigt in Kurzform', await T.evaluate(() => { zeichneVerwaltung(); const z = [...document.querySelectorAll('#tischeEditor .bT')].map(x => x.value); return z[0] === '1-20' && z[1] === 'T1-T8'; }));
+t('Verwaltung: Reihenfolge und Löschen', await T.evaluate(() => { tischeEntwurf = null; tischeEditorZeichnen(); document.querySelector('[data-tbab="0"]').click(); const a = tischeEntwurf.map(x => x.n).join(); document.querySelector('[data-tbweg="2"]').click(); return a === 'Terrasse,Saal,Bar' && tischeEntwurf.length === 2; }));
+await T.evaluate(() => { tischeEntwurf = null; });
+t('Parser: Bereiche, Buchstaben, Doppelte', await T.evaluate(() => tischeParsen('1-3, 5, T1-T2, Bar, 05-07, 1').join()) === '1,2,3,5,T1,T2,Bar,05,06,07,1');
+// Bestell-App
+const ctx = await A.browser.newContext({ viewport: { width: 390, height: 800 } }); await ctx.route('https://script.google.com/macros/s/TEST/exec', route => { const q = JSON.parse(route.request().postData()); route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(A.srv.post(q.wort, q)) }); });
+const B = await ctx.newPage(); B.on('pageerror', e => A.steuer.log.push(e.message)); await B.goto('file:///home/user/guthabenkasse/guthabenkasse-bestellung.html');
+await B.evaluate(() => { cfg.adresse = 'https://script.google.com/macros/s/TEST/exec'; cfg.wort = 'or'; cfg.funktion = 'aufnehmen'; cfg.name = 'Anna'; sichern(); modusSetzen(); abgleichen(); }); await w(B, 900);
+t('Bestellung: Bereiche als Reiter', await B.evaluate(() => [...document.querySelectorAll('.bereiche button')].map(b => b.textContent).join() === 'Saal,Terrasse,Bar'), await B.evaluate(() => document.getElementById('haupt').innerHTML.slice(0, 300)));
+t('Saal zeigt 20 Tische', await B.locator('.tischraster button').count() === 20);
+await B.click('[data-bereich="Terrasse"]'); await w(B, 150);
+t('Terrasse zeigt 8 Tische', await B.locator('.tischraster button').count() === 8);
+await B.click('.tischraster button:has-text("T3")'); await w(B, 150);
+t('Tisch T3 gewählt (markiert, im Feld)', await B.evaluate(() => document.getElementById('tischFeld').value === 'T3' && document.querySelector('.tischraster button[aria-pressed=true]').textContent === 'T3'));
+await B.click('[data-art="Bier"]'); await B.click('#sendenKnopf'); await w(B, 1600);
+t('Bestellung ging an Tisch T3', A.srv.post('ka', { aktion: 'bestellung', was: 'liste', cursor: 0 }).bestellungen.some(o => o.tisch === 'T3' && o.pos[0].p === 380));
+await B.evaluate(() => abgleichen()); await w(B, 700);
+t('Tisch mit offener Bestellung trägt einen Punkt', await B.evaluate(() => { document.querySelector('[data-bereich="Terrasse"]').click(); return document.querySelector('.tischraster button.offen') && document.querySelector('.tischraster button.offen').textContent === 'T3'; }));
+// Küche: eine Kachel je Tisch
+A.srv.post('or', { aktion: 'bestellung', was: 'neu', id: 'o-kue-1', tisch: 'T3', wer: 'Anna', pos: [{ n: 'Schnitzel', a: 1, g: 'S', p: 1450 }] });
+const K = await ctx.newPage(); await K.goto('file:///home/user/guthabenkasse/guthabenkasse-bestellung.html');
+await K.evaluate(() => { cfg.adresse = 'https://script.google.com/macros/s/TEST/exec'; cfg.wort = 'ku'; cfg.funktion = 'anzeige'; sichern(); modusSetzen(); abgleichen(); }); await w(K, 900);
+t('Küche: zwei Bestellungen am Tisch T3 stehen in einer Kachel, sichtbar getrennt', await K.evaluate(() => { const k = [...document.querySelectorAll('.ticket')].filter(e => e.querySelector('.tkopf b').textContent === 'T3'); return k.length === 1 && k[0].querySelectorAll('.bsek').length === 2 && k[0].textContent.includes('2 Bestellungen'); }), await K.evaluate(() => document.getElementById('tickets') && document.getElementById('tickets').children.length));
+await K.screenshot({ path: '/tmp/kueche-kachel.png' });
+console.log('Seitenfehler:', A.steuer.log.length ? A.steuer.log : 'keine'); console.log(ok + ' ok, ' + bad + ' Fehler'); await A.ende();

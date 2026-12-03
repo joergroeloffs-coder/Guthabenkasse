@@ -73,7 +73,9 @@ ${nr(4, 'Karten ausschneiden. <b>Eine Karte scannen</b> (am Verkaufsgerät oder 
 <tr><td>Bier 0,3 l</td><td>3,80</td><td>Getränk</td><td>Taste in Abbuchen und in der Bestellung unter Getränke</td></tr>
 <tr><td>Schnitzel mit Pommes</td><td>14,50</td><td>Speise</td><td>Taste in der Bestellung unter Speisen</td></tr></table>
 <p><b>+ Artikel</b> fügt eine Zeile hinzu, <b>✕</b> löscht sie, <b>↑ ↓</b> ändern die Reihenfolge. <b>Beispielliste einfügen</b> füllt eine fertige Liste (Bier, Wein, Cola, Bratwurst, Schnitzel …), die ihr ändert und kürzt. Wer lieber in Excel arbeitet: <b>Vorlage für Excel (CSV)</b> laden, ausfüllen, als CSV speichern und mit <b>Datei laden</b> einlesen. Zum Schluss <b>Speichern</b>. Nach dem nächsten Abgleich haben alle Geräte die Liste. Eine leere Liste bedeutet: Beträge werden von Hand eingetippt.</p>
-<h2>C · Alles prüfen</h2>
+<h2>C · Tische und Bereiche</h2>
+<p>Am Terminal <i>Verwaltung → Tische und Bereiche</i>. Eine Zeile je Bereich: <b>Bereich</b> (zum Beispiel Saal) und die <b>Tische</b>, getrennt durch Komma. Eine Reihe schreibst du als <b>1-20</b>, mit Buchstaben <b>T1-T8</b>, auch Namen gehen (<i>Theke, Stammtisch</i>). <b>Beispiel einfügen</b> füllt eine fertige Liste, <b>Speichern</b> verteilt sie an alle Geräte. Die Bedienung wählt den Tisch damit per Tipp, und am Verkaufsgerät ist jeder Tisch einzeln aufrufbar.</p>
+<h2>D · Alles prüfen</h2>
 <table><tr><td>☐ Router und Laptop laufen, alle Geräte „online“</td><td>☐ Anlass eingetragen</td></tr>
 <tr><td>☐ Karten gedruckt und gescannt</td><td>☐ Artikel und Preise gespeichert</td></tr>
 <tr><td>☐ Anzeige am Eingang aufgebaut</td><td>☐ Notfallplan und Papierliste ausgedruckt</td></tr>
@@ -107,14 +109,14 @@ ${nr(2, 'Die Karte scannen. Es erscheint, was abgebucht wurde, und was noch auf 
 ${nr(3, '<b>Nur das Guthaben ansehen:</b> Karte scannen, ohne Betrag. Darunter lässt sich „Artikel dieser Karte“ aufklappen.')}
 ${nr(4, '<b>Falsch gebucht:</b> Reiter <b>Abrechnung</b>, bei der Buchung <b>zurücknehmen</b>. Das geht nur für die eigene letzte Buchung und innerhalb von <b>2 Minuten</b>. Danach nur am Terminal.')}
 ${nr(5, '<b>Ohne Verbindung</b> bucht das Gerät bis 20 € je Karte weiter („Offline gebucht“) und überträgt später von selbst. Bei „Unklar – nicht noch einmal buchen“ <b>nichts wiederholen</b>, das Terminal klärt es.')}
-${nr(6, '<b>Tisch abrechnen:</b> Reiter <b>Tische</b> zeigt alle Tische mit offenen Posten und der Summe. Tisch antippen, bei getrennter Zahlung bei den anderen Posten das Häkchen wegnehmen, bei „Preis €“ einen fehlenden Preis eintragen, <b>Mit Karte abbuchen</b>, dann die Karte scannen. Bezahlte Posten sind markiert, der Rest bleibt am Tisch offen. Ein Posten lässt sich nur einmal bezahlen, auch wenn zwei Geräte es versuchen.')}
+${nr(6, '<b>Tisch abrechnen:</b> Reiter <b>Tische</b>. Jeder Tisch ist eine Kachel (oben die Bereiche zum Filtern, grün = bereit zum Bezahlen). Kachel antippen: Oben steht groß die <b>Tischnummer</b>. Bezahlt werden kann nur, was <b>serviert</b> ist; alles andere ist grau. Je Posten mit <b>+ und −</b> einstellen, <b>wie viele</b> jetzt bezahlt werden: Bei drei Bier zahlt jeder Gast sein eigenes. Dann <b>Tisch …: Betrag mit Karte abbuchen</b>, die Karte scannen. Auf dem Abbuchen-Reiter steht oben die Tischnummer. Der Rest bleibt am Tisch offen. Ein Stück lässt sich nur einmal bezahlen, auch wenn zwei Geräte es versuchen.')}
 <h2>Bestellung aufnehmen (Handy der Bedienung)</h2>
-${nr(1, 'Reiter <b>Neu</b>: <b>Tisch oder Bezeichnung</b> eintragen. Die letzten Tische stehen als Knöpfe bereit.')}
+${nr(1, 'Reiter <b>Neu</b>: <b>Bereich</b> wählen (Saal, Terrasse …), dann den <b>Tisch antippen</b>. Ein roter Punkt am Tisch heißt: dort ist noch etwas offen. Für etwas anderes gibt es darunter ein freies Feld.')}
 ${nr(2, '<b>Getränke</b> oder <b>Speisen</b> wählen, Artikel antippen. <b>Wunsch</b> für Sonderwünsche, <b>+ Anderes</b> für etwas, das nicht auf der Liste steht (mit Name und <b>Preis</b>, damit der Tisch später abgerechnet werden kann).')}
 ${nr(3, '<b>Bestellung senden</b>. Ohne Verbindung wartet sie und geht später von selbst raus, nicht noch einmal bestellen.')}
 ${nr(4, 'Reiter <b>Bestellungen</b>: Stand je Gruppe (neu, in Arbeit, fertig). Ein Ton meldet „fertig“. Dann ausliefern und <b>Serviert ✔</b> antippen. Stornieren geht nur, solange die Küche nicht angefangen hat.')}
 <h2>Bestellanzeige (Tablet an Theke und Küche)</h2>
-<p>Filter oben: <b>Getränke</b> an der Theke, <b>Speisen</b> in der Küche, <b>Alle</b> für beides. Jede Bestellung ist ein Ticket mit Tisch, Nummer, Wartezeit (grün, nach 5 Minuten gelb, nach 10 rot) und Wünschen. Je Gruppe: <b>Anfangen → Alles fertig → Abgeholt</b>. Zusätzlich hat <b>jeder Posten ein Kästchen</b>: antippen, wenn er fertig ist. Oben steht der Fortschritt („2 von 5“). Der erste Haken setzt die Gruppe auf „in Arbeit“, der letzte auf „fertig“. Mit ↶ einen Schritt zurück. Neue Bestellungen kommen mit Ton.</p>
+<p>Filter oben: <b>Getränke</b> an der Theke, <b>Speisen</b> in der Küche, <b>Alle</b> für beides. Jeder Tisch ist eine Kachel mit Tischname und Wartezeit (grün, nach 5 Minuten gelb, nach 10 rot). Kommt am selben Tisch eine neue Bestellung dazu, steht sie <b>in derselben Kachel darunter</b>, durch einen Strich und eine eigene Überschrift („Bestellung #5“) getrennt. Je Gruppe: <b>Anfangen → Alles fertig → Abgeholt</b>. Zusätzlich hat <b>jeder Posten ein Kästchen</b>: antippen, wenn er fertig ist. Oben steht der Fortschritt („2 von 5“). Der erste Haken setzt die Gruppe auf „in Arbeit“, der letzte auf „fertig“. Mit ↶ einen Schritt zurück. Neue Bestellungen kommen mit Ton.</p>
 <h2>Anzeige für Gäste</h2>
 <p>Der Gast hält die Karte vor die Kamera. Eine kleine Animation läuft etwa 4 Sekunden, dann steht das Guthaben groß da. Sprache oben (DE, TR, EN). Die Karte ist nach 9 Sekunden wieder weg.</p>
 ${fuss(5, N)}</section>
@@ -181,12 +183,12 @@ ${karte('Kurzkarte Verkauf', 'Abbuchen mit der Karte am Handy.',
 ${nr(2, 'Die <b>Karte vor die Kamera</b> halten (oder <b>Scannen</b>). Es erscheint, was abgebucht wurde, und was noch auf der Karte ist.')}
 ${nr(3, '<b>Nur ansehen:</b> Karte scannen, ohne Betrag. „Artikel dieser Karte“ lässt sich aufklappen.')}
 ${nr(4, '<b>Falsch gebucht?</b> Reiter <b>Abrechnung</b>, bei der Buchung <b>zurücknehmen</b>. Geht nur bei der eigenen letzten Buchung und nur <b>2 Minuten</b> lang. Danach zum Terminal.')}
-${nr(5, '<b>Tisch abrechnen:</b> Reiter <b>Tische</b>, Tisch antippen, Häkchen wegnehmen bei Posten, die ein anderer zahlt, <b>Mit Karte abbuchen</b>, Karte scannen. Bezahlte Posten sind markiert.')}
+${nr(5, '<b>Tisch abrechnen:</b> Reiter <b>Tische</b>, Kachel des Tisches antippen. Nur <b>servierte</b> Posten sind wählbar. Mit <b>+ und −</b> einstellen, wie viele Stück jetzt bezahlt werden (jeder Gast seine). <b>Abbuchen</b>, Karte scannen. Oben steht die Tischnummer.')}
 ${nr(6, '<b>Kein Netz?</b> Das Handy bucht bis 20 € je Karte weiter („Offline gebucht“). Bei „Unklar – nicht noch einmal buchen“ <b>nichts wiederholen</b>, zum Terminal gehen. Die Tische brauchen Netz.')}
 <div class="box gruen"><p><b>Einrichten:</b> Adresse öffnen, <b>Verkauf</b> antippen, Optionen → Name der Bedienung. Ein Wort braucht es nicht.</p></div>`, '',
 [['„Zu wenig Guthaben“', 'Dem Gast sagen, Terminal aufladen lassen. Nicht mit Aufrunden oder kleinerem Betrag überlisten.'], ['„Karte gesperrt“', 'Karte weglegen, Gast zum Terminal schicken.'], ['Karte wird nicht erkannt', 'Licht an, gerade halten. Nummer samt Prüfnummer eintippen.'], ['„ohne Verbindung“ oben rechts', 'WLAN prüfen. Weiter buchen (siehe 5). Die Buchungen gehen später von selbst raus.']], 'Seite 1 von 3')}
 ${karte('Kurzkarte Bestellung aufnehmen', 'Bestellungen am Tisch am Handy aufnehmen.',
-`${nr(1, 'Reiter <b>Neu</b>: <b>Tisch oder Bezeichnung</b> eintragen (12, Terrasse). Die letzten Tische stehen als Knöpfe bereit.')}
+`${nr(1, 'Reiter <b>Neu</b>: <b>Bereich</b> wählen, <b>Tisch antippen</b> (roter Punkt: dort ist noch etwas offen). Oder eine andere Bezeichnung eintippen.')}
 ${nr(2, '<b>Getränke</b> oder <b>Speisen</b> wählen, Artikel <b>antippen</b>. Jedes Antippen zählt eins hoch, mit − und + ändern.')}
 ${nr(3, '<b>Wunsch</b> neben dem Artikel für Sonderwünsche (ohne Zwiebeln). <b>+ Anderes</b> für etwas, das nicht auf der Liste steht (mit Preis). Der Hinweis unten gilt für die ganze Bestellung.')}
 ${nr(4, '<b>Bestellung senden</b>. „angekommen“ bestätigt es. Ohne Netz wartet sie und geht später von selbst raus. <b>Nicht nochmal bestellen.</b>')}
@@ -197,7 +199,7 @@ ${nr(6, '<b>Stornieren</b> geht nur, solange die Küche nicht angefangen hat. Da
 [['„ohne Verbindung“', 'Bestellungen bleiben auf dem Handy und gehen bei „online“ raus. Das Gerät kann man ruhig neu laden.'], ['Artikel fehlen', 'Die Liste pflegt das Terminal (Verwaltung → Artikel und Preise), jede Zeile mit Gruppe.'], ['Kein Ton bei „fertig“', 'Einmal auf die Seite tippen, Glocke oben an, Lautstärke prüfen.'], ['Gar nichts geht', 'Bestellung auf Zettel schreiben und direkt zur Theke oder Küche bringen.']], 'Seite 2 von 3')}
 ${karte('Kurzkarte Theke und Küche', 'Bestellungen am Tablet abarbeiten.',
 `${nr(1, 'Oben den Filter wählen: <b>Getränke</b> an der Theke, <b>Speisen</b> in der Küche, <b>Alle</b> für beides.')}
-${nr(2, 'Neue Bestellung: <b>Ton</b>, das Ticket blinkt. Oben im Titel steht die Zahl der offenen Bestellungen.')}
+${nr(2, 'Jeder Tisch ist eine <b>Kachel</b>. Eine neue Bestellung kommt mit <b>Ton</b>, die Kachel blinkt. Kommt sie an einen Tisch mit offener Bestellung, steht sie <b>in derselben Kachel darunter</b>, durch eine eigene Überschrift getrennt.')}
 ${nr(3, 'Jeden Posten <b>antippen</b>, wenn er fertig ist (Kästchen mit Haken). Oben steht der Fortschritt, zum Beispiel „2 von 5“. Mit dem letzten Haken ist die Gruppe fertig, die Bedienung hört ein Signal. Alternativ <b>Anfangen</b> und <b>Alles fertig</b>.')}
 ${nr(4, '<b>Abgeholt</b>, wenn es weg ist. Das Ticket verschwindet, sobald alles im Filter abgeholt ist.')}
 ${nr(5, 'Falsch gedrückt? Mit <b>↶</b> geht es einen Schritt zurück.')}

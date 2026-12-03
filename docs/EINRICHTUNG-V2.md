@@ -130,6 +130,14 @@ Die vierte App `guthabenkasse-bestellung.html` (auf der Startseite „Bestellung
 - **Küche:** Jeder Posten hat ein Kästchen; der Fortschritt steht je Gruppe („2 von 5“). Der erste Haken setzt die Gruppe auf „in Arbeit“, der letzte auf „fertig“. Die Gruppenknöpfe **Anfangen, Alles fertig, Abgeholt** bleiben. Die Bedienung sieht die Haken in ihrer Liste, „bezahlt“ steht am Posten.
 - Das Terminal hat den Reiter Tische nicht; es kann Abbuchungen wie bisher von Hand und mit Artikeln.
 
+## Tischplan, Teilzahlung nach Menge, nur servierte Posten (3.3.0, Skriptfassung 2.6)
+- **Tische und Bereiche** (Terminal → Verwaltung): Bereiche mit ihren Tischen (`1-20`, `T1-T8`, `Theke, Stammtisch`; höchstens 20 Bereiche und 300 Tische). Die Bestell-App zeigt sie als Bereichsreiter mit Tischknöpfen (roter Punkt = offen), die Tische am Verkaufsgerät als Kacheln mit Bereichsfilter. Tische ohne Plan, an denen bestellt wird, erscheinen unter „Sonstige“.
+- **Bezahlen nach Menge:** Je Posten stellen `+` und `−` ein, wie viele Stück jetzt bezahlt werden. Bei 3 Bier zahlt jeder Gast sein eigenes. Die Ablage führt je Posten die bezahlte Menge; eine Rücknahme gibt nur die Menge dieser Buchung frei.
+- **Nur Servierte:** Bezahlt werden darf nur ein Posten, dessen Gruppe auf „serviert“ steht (Bedienung: Serviert ✔, Küche: Abgeholt). Nicht servierte Posten sind grau und gesperrt; auch die Ablage lehnt sie ab („Ein Posten ist noch nicht serviert“).
+- **Tischnummer immer sichtbar:** Beim Abrechnen steht sie groß im Tisch und oben auf dem Abbuchen-Reiter; sie wird an der Abbuchung gespeichert und steht in „Meine Abrechnung“.
+- **Küche:** Eine Kachel je Tisch; weitere Bestellungen am selben Tisch stehen darin untereinander, mit eigener Überschrift.
+- Frühere Fassung 3.2.0 erlaubte das Bezahlen auch nicht servierter Posten; das ist entfallen.
+
 ## Rollen
 Die Rolle ergibt sich aus dem Zugangswort und wird **in der Ablage** geprüft, nicht nur in den Menüs: Verkauf darf abbuchen/abfragen/eigene letzte Buchung zurücknehmen; Kasse zusätzlich aufbuchen, Karten verwalten, Kassenbuch, Abschluss, Sicherung; Administrator zusätzlich Geräte, Einstellungen (Anschreiben, Offline-Limit), Wiederherstellen, neues Fest.
 
